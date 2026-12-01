@@ -36,6 +36,30 @@ class PLYPresentationView extends StatefulWidget {
   final Widget Function(BuildContext context, PLYPresentationError error)?
       errorBuilder;
 
+  /// Android only: the gestures that the native paywall claims when they start
+  /// on it. iOS ignores it.
+  ///
+  /// `null` (the default) claims every gesture: a parent scroll view does not
+  /// scroll when the finger starts on the paywall. Inside a vertical scroll,
+  /// pass a tap and a horizontal drag recognizer. Taps and horizontal swipes
+  /// stay on the paywall, and vertical drags scroll the parent:
+  ///
+  /// ```dart
+  /// androidGestureRecognizers: {
+  ///   Factory<TapGestureRecognizer>(() => TapGestureRecognizer()),
+  ///   Factory<HorizontalDragGestureRecognizer>(
+  ///       () => HorizontalDragGestureRecognizer()),
+  /// },
+  /// ```
+  ///
+  /// Give each [Factory] its own recognizer type, as above: two factories of
+  /// the same type fail an assertion. With this set, a paywall taller than
+  /// the view can no longer scroll its own content.
+  ///
+  /// The set is read once, when the native view is created. To change it,
+  /// give the widget a new [key].
+  final Set<Factory<OneSequenceGestureRecognizer>>? androidGestureRecognizers;
+
   // View type must match the one defined in the native side.
   static const String viewType = 'io.purchasely.purchasely_flutter/native_view';
 
@@ -44,6 +68,7 @@ class PLYPresentationView extends StatefulWidget {
     required this.request,
     this.loadingBuilder,
     this.errorBuilder,
+    this.androidGestureRecognizers,
   });
 
   @override
@@ -97,19 +122,21 @@ class _PLYPresentationViewState extends State<PLYPresentationView> {
         // hierarchy) so touch events reach the embedded Purchasely paywall.
         // A plain virtual-display `AndroidView` does NOT reliably deliver taps
         // to the interactive paywall controls (close ✕, plan/purchase buttons),
-        // which is why inline taps appeared to do nothing. The eager gesture
-        // recognizer makes the platform view claim the gestures so Flutter does
-        // not swallow them.
+        // which is why inline taps appeared to do nothing. By default the eager
+        // gesture recognizer makes the platform view claim every gesture so
+        // Flutter does not swallow the taps; `androidGestureRecognizers` lets
+        // a scrolling parent keep the vertical drags.
         return PlatformViewLink(
           viewType: PLYPresentationView.viewType,
           surfaceFactory: (context, controller) {
             return AndroidViewSurface(
               controller: controller as AndroidViewController,
               hitTestBehavior: PlatformViewHitTestBehavior.opaque,
-              gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
-                Factory<OneSequenceGestureRecognizer>(
-                    () => EagerGestureRecognizer()),
-              },
+              gestureRecognizers: widget.androidGestureRecognizers ??
+                  <Factory<OneSequenceGestureRecognizer>>{
+                    Factory<OneSequenceGestureRecognizer>(
+                        () => EagerGestureRecognizer()),
+                  },
             );
           },
           onCreatePlatformView: (params) {

@@ -1,3 +1,13 @@
+## 6.4.0
+
+### Added
+
+- Added `androidGestureRecognizers` to `PLYPresentationView` (MOB-830). On
+  Android, an inline paywall claims every gesture that starts on it, so a
+  parent scroll view does not scroll from there. Pass a tap and a horizontal
+  drag recognizer to let vertical drags scroll the parent. Without the
+  parameter, nothing changes. iOS ignores it.
+
 ## 6.3.0
 
 Native SDKs: iOS `Purchasely 6.3.0`, Android `io.purchasely:core 6.3.0`.
