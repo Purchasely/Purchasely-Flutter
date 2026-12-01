@@ -17,8 +17,8 @@ import io.flutter.plugin.common.MethodChannel
 /**
  * Renders the app's Custom Screen entrypoint inside a Purchasely flow step. The
  * engine lives as long as the fragment, so the screen keeps its state while
- * the flow shows a later step. It registers no plugin: the plugin's statics
- * belong to the app's engine.
+ * the flow shows a later step. It registers the app's plugins. The Purchasely
+ * plugin attaches as a forwarder: its statics belong to the app's engine.
  */
 class PurchaselyCustomScreenFragment : Fragment() {
     private var engine: FlutterEngine? = null
@@ -40,16 +40,15 @@ class PurchaselyCustomScreenFragment : Fragment() {
         val dartEntrypoint = args.getString(ARG_LIBRARY_URI)
             ?.let { DartExecutor.DartEntrypoint(bundlePath, it, entrypoint) }
             ?: DartExecutor.DartEntrypoint(bundlePath, entrypoint)
-        return engineGroup(context).createAndRunEngine(
-            FlutterEngineGroup.Options(context)
-                .setDartEntrypoint(dartEntrypoint)
-                .setDartEntrypointArgs(listOf(args.getString(ARG_CUSTOM_SCREEN_ID)!!))
-                .setAutomaticallyRegisterPlugins(false)
-        ).also {
+        return PurchaselyFlutterPlugin.createCustomScreenEngine {
+            engineGroup(context).createAndRunEngine(
+                FlutterEngineGroup.Options(context)
+                    .setDartEntrypoint(dartEntrypoint)
+                    .setDartEntrypointArgs(listOf(args.getString(ARG_CUSTOM_SCREEN_ID)!!))
+            )
+        }.also {
             MethodChannel(it.dartExecutor.binaryMessenger, PurchaselyFlutterPlugin.CUSTOM_SCREEN_CHANNEL)
                 .setMethodCallHandler(PurchaselyFlutterPlugin::handleCustomScreenCall)
-            MethodChannel(it.dartExecutor.binaryMessenger, "purchasely")
-                .setMethodCallHandler(PurchaselyFlutterPlugin::forwardCustomScreenSdkCall)
         }
     }
 

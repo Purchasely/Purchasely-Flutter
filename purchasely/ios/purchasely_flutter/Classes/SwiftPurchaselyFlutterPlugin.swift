@@ -143,7 +143,17 @@ public class SwiftPurchaselyFlutterPlugin: NSObject, FlutterPlugin {
         return shared?.presentationToMap(presentation, requestId: requestId) ?? [:]
     }
 
+    /// True while a Custom Screen engine registers its plugins (main thread).
+    static var registeringCustomScreenEngine = false
+
     public static func register(with registrar: FlutterPluginRegistrar) {
+        if registeringCustomScreenEngine {
+            // A Custom Screen engine: forward the SDK calls to the app's plugin, and keep
+            // `shared` and the event channels on the app's engine.
+            FlutterMethodChannel(name: "purchasely", binaryMessenger: registrar.messenger())
+                .setMethodCallHandler(CustomScreenViewController.forwardSdkCall)
+            return
+        }
         let channel = FlutterMethodChannel(name: "purchasely",
                                            binaryMessenger: registrar.messenger())
 

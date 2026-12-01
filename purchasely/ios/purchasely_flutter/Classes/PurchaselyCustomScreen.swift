@@ -4,8 +4,8 @@ import Purchasely
 
 /// Gives the SDK a view controller that runs the app's Custom Screen
 /// entrypoint for each Custom Screen step. Each screen gets its own engine,
-/// with no plugin: the plugin's statics belong to the app's engine. Its
-/// `purchasely` calls go to the app's plugin.
+/// with the app's plugins. The Purchasely plugin registers there as a
+/// forwarder only: its statics belong to the app's engine.
 final class CustomScreenProvider: NSObject, PLYCustomScreenViewControllerDelegate {
     private static let engineGroup = FlutterEngineGroup(name: "io.purchasely.custom-screens", project: nil)
 
@@ -24,8 +24,23 @@ final class CustomScreenProvider: NSObject, PLYCustomScreenViewControllerDelegat
         options.entrypoint = entrypoint
         options.libraryURI = libraryUri
         options.entrypointArgs = [customScreenId]
-        return CustomScreenViewController(engine: Self.engineGroup.makeEngine(with: options),
-                                          customScreenId: customScreenId)
+        let engine = Self.engineGroup.makeEngine(with: options)
+        Self.registerPlugins(with: engine)
+        return CustomScreenViewController(engine: engine, customScreenId: customScreenId)
+    }
+
+    /// Registers the app's plugins (the app's `GeneratedPluginRegistrant`) on a Custom Screen engine.
+    static func registerPlugins(with engine: FlutterPluginRegistry) {
+        SwiftPurchaselyFlutterPlugin.registeringCustomScreenEngine = true
+        defer { SwiftPurchaselyFlutterPlugin.registeringCustomScreenEngine = false }
+        let selector = NSSelectorFromString("registerWithRegistry:")
+        if let registrant = NSClassFromString("GeneratedPluginRegistrant") as AnyObject?,
+           registrant.responds(to: selector) {
+            _ = registrant.perform(selector, with: engine)
+        } else if let registrar = engine.registrar(forPlugin: "SwiftPurchaselyFlutterPlugin") {
+            NSLog("[Purchasely] No GeneratedPluginRegistrant: the Custom Screen engine only gets the Purchasely plugin")
+            SwiftPurchaselyFlutterPlugin.register(with: registrar)
+        }
     }
 }
 
@@ -43,10 +58,6 @@ final class CustomScreenViewController: FlutterViewController {
         super.init(engine: engine, nibName: nil, bundle: nil)
         FlutterMethodChannel(name: "purchasely-custom-screen", binaryMessenger: engine.binaryMessenger)
             .setMethodCallHandler(Self.handle)
-        // The app's plugin handles the SDK calls of the Custom Screen (`userLogin`, ...).
-        // Event channels (listeners) stay on the app's engine.
-        FlutterMethodChannel(name: "purchasely", binaryMessenger: engine.binaryMessenger)
-            .setMethodCallHandler(Self.forwardSdkCall)
     }
 
     /// Runs a `purchasely` call of a Custom Screen engine on the app's plugin.

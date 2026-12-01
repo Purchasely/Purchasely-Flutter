@@ -14,8 +14,9 @@
   `PLYPresentation.executeConnection([connectionId])`, `back()` and `close()`.
   Also `removeCustomScreenProvider()`, `PLYPresentation.connections`
   (`PLYConnection`) and `PLYPresentation.customScreenId`.
-  The entrypoint can call the `Purchasely` methods (`userLogin`, ...): the
-  app's plugin runs them. Listeners stay on the app's engine.
+  The Custom Screen engine registers the app's plugins. The entrypoint can
+  call the `Purchasely` methods (`userLogin`, ...): the plugin of the app's
+  engine runs them. The `Purchasely` listeners stay on the app's engine.
 
 ## 6.3.0
 

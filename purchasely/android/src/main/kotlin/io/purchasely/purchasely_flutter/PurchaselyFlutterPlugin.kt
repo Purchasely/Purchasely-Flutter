@@ -94,6 +94,11 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
         set(value) { activePresentationSink = value }
 
     override fun onDetachedFromEngine(@NonNull binding: FlutterPlugin.FlutterPluginBinding) {
+        customScreenChannel?.let {
+            it.setMethodCallHandler(null)
+            customScreenChannel = null
+            return
+        }
         channel.setMethodCallHandler(null)
         if (appPlugin === this) appPlugin = null
         // The native redemption listener is registered on the SDK builder at start() and
@@ -119,7 +124,16 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
         job.cancel()
     }
 
+    /** Set when this instance is attached to a Custom Screen engine: it only forwards. */
+    private var customScreenChannel: MethodChannel? = null
+
     override fun onAttachedToEngine(@NonNull flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
+        if (attachingCustomScreenEngine) {
+            // A Custom Screen engine: the statics (channel, sinks) stay on the app's engine.
+            customScreenChannel = MethodChannel(flutterPluginBinding.binaryMessenger, "purchasely")
+                .also { it.setMethodCallHandler(::forwardCustomScreenSdkCall) }
+            return
+        }
         channel = MethodChannel(flutterPluginBinding.binaryMessenger, "purchasely")
         channel.setMethodCallHandler(this)
         appPlugin = this
@@ -1694,6 +1708,22 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
         /** The plugin of the app's engine. A Custom Screen engine forwards its `purchasely` calls to it. */
         @Volatile
         private var appPlugin: PurchaselyFlutterPlugin? = null
+
+        /** True while a Custom Screen engine registers its plugins (main thread, synchronous). */
+        private var attachingCustomScreenEngine = false
+
+        /**
+         * Runs [create], which builds a Custom Screen engine. The engine registers the app's
+         * plugins; this plugin attaches to it as a forwarder only.
+         */
+        fun <T> createCustomScreenEngine(create: () -> T): T {
+            attachingCustomScreenEngine = true
+            try {
+                return create()
+            } finally {
+                attachingCustomScreenEngine = false
+            }
+        }
 
         /**
          * Handles a `purchasely` call of a Custom Screen engine with the app's plugin, so a

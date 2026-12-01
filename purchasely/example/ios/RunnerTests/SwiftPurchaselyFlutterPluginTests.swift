@@ -40,6 +40,22 @@ class SwiftPurchaselyFlutterPluginTests: XCTestCase {
         withExtendedLifetime(registrar) {}
     }
 
+    func testCustomScreenEngineRegistrationKeepsTheAppPlugin() {
+        let appRegistrar = FakeRegistrar()
+        SwiftPurchaselyFlutterPlugin.register(with: appRegistrar)
+        let appPlugin = SwiftPurchaselyFlutterPlugin.shared
+
+        let screenRegistrar = FakeRegistrar()
+        SwiftPurchaselyFlutterPlugin.registeringCustomScreenEngine = true
+        SwiftPurchaselyFlutterPlugin.register(with: screenRegistrar)
+        SwiftPurchaselyFlutterPlugin.registeringCustomScreenEngine = false
+
+        XCTAssertTrue(SwiftPurchaselyFlutterPlugin.shared === appPlugin)
+        XCTAssertEqual(screenRegistrar.methodCallDelegateCount, 0)
+        XCTAssertEqual(screenRegistrar.messengerHandlers, ["purchasely"])
+        withExtendedLifetime(appRegistrar) {}
+    }
+
     // MARK: - Initialization builder (v6)
 
     func testInitBuilderChainCompilesAndReturnsBuilder() {
@@ -737,6 +753,8 @@ private final class CustomScreenFakePresentation: NSObject, PLYPresentation {
 /// Registrar of a test "app engine": keeps the plugin alive, ignores the channels.
 private final class FakeRegistrar: NSObject, FlutterPluginRegistrar {
     private let fakeMessenger = FakeMessenger()
+    var methodCallDelegateCount: Int { delegates.count }
+    var messengerHandlers: [String] { fakeMessenger.channels }
     private let fakeTextures = FakeTextures()
     private var delegates: [FlutterPlugin] = []
 
@@ -757,10 +775,14 @@ private final class FakeRegistrar: NSObject, FlutterPluginRegistrar {
 }
 
 private final class FakeMessenger: NSObject, FlutterBinaryMessenger {
+    private(set) var channels: [String] = []
     func send(onChannel channel: String, message: Data?) {}
     func send(onChannel channel: String, message: Data?, binaryReply callback: FlutterBinaryReply? = nil) {}
     func setMessageHandlerOnChannel(_ channel: String,
-                                    binaryMessageHandler handler: FlutterBinaryMessageHandler? = nil) -> FlutterBinaryMessengerConnection { 0 }
+                                    binaryMessageHandler handler: FlutterBinaryMessageHandler? = nil) -> FlutterBinaryMessengerConnection {
+        if handler != nil { channels.append(channel) }
+        return 0
+    }
     func cleanUpConnection(_ connection: FlutterBinaryMessengerConnection) {}
 }
 

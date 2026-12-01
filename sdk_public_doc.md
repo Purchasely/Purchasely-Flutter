@@ -931,11 +931,12 @@ Use `libraryUri` when the entrypoint is in another file:
 `removeCustomScreenProvider()` removes the provider.
 
 - The entrypoint runs in its own Flutter engine and isolate: it shares no Dart
-  state with your app, and the other plugins of your app are not registered
-  there. It can call the `Purchasely` methods (for example
-  `Purchasely.userLogin`): the app's plugin runs them. The listeners and
-  streams (events, purchases, user attributes) stay on your app's engine:
-  listen to them there.
+  state with your app. The engine registers your app's plugins, so the
+  Custom Screen can use them (for example `firebase_auth` or
+  `shared_preferences`). It can call the `Purchasely` methods (for example
+  `Purchasely.userLogin`): the plugin of your app's engine runs them. The
+  `Purchasely` listeners and streams (events, purchases, user attributes)
+  stay on your app's engine: listen to them there.
 - iOS: `back()` closes the whole flow. To go back one step, use a connection
   that goes back.
 - A `client` presentation displayed outside a flow: on Android, `close()` does

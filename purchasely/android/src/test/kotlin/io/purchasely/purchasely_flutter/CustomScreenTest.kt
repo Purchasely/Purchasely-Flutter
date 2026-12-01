@@ -52,6 +52,28 @@ class CustomScreenTest {
     }
 
     @Test
+    fun `the plugin of a Custom Screen engine forwards and keeps the app's plugin`() {
+        mockkStatic(Purchasely::class)
+        every { Purchasely.isAnonymous() } returns true
+        val result = mockk<MethodChannel.Result>(relaxed = true)
+        val appBinding = mockk<io.flutter.embedding.engine.plugins.FlutterPlugin.FlutterPluginBinding>(relaxed = true)
+        val screenBinding = mockk<io.flutter.embedding.engine.plugins.FlutterPlugin.FlutterPluginBinding>(relaxed = true)
+        val appPlugin = PurchaselyFlutterPlugin()
+        val screenPlugin = PurchaselyFlutterPlugin()
+        appPlugin.onAttachedToEngine(appBinding)
+
+        // The Custom Screen engine registers its plugins, then goes away.
+        PurchaselyFlutterPlugin.createCustomScreenEngine { screenPlugin.onAttachedToEngine(screenBinding) }
+        verify(exactly = 0) { screenBinding.applicationContext }
+        screenPlugin.onDetachedFromEngine(screenBinding)
+
+        // The app's plugin still answers the forwarded calls.
+        PurchaselyFlutterPlugin.forwardCustomScreenSdkCall(MethodCall("isAnonymous", null), result)
+        verify { result.success(true) }
+        appPlugin.onDetachedFromEngine(appBinding)
+    }
+
+    @Test
     fun `the provider hands a Fragment and the channel drives its presentation`() {
         mockkStatic(Purchasely::class)
         val provider = slot<PLYCustomScreenProvider>()
