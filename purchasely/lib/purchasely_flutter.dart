@@ -3,6 +3,9 @@ import 'dart:developer';
 
 import 'package:flutter/services.dart';
 
+import 'src/custom_screen.dart' as custom_screen
+    show PLYCustomScreenBuilder, runCustomScreen;
+
 import 'src/action_interceptor.dart'
     show PLYPresentationActionKind, PLYActionInterceptorHandler;
 import 'src/bridge.dart' show PurchaselyBridge;
@@ -33,6 +36,7 @@ import 'src/web_redemption.dart' as web_redemption
 // `PLYPresentationBuilder`, `PLYPresentation`, `PLYPresentationOutcome`, `PLYTransition`,
 // ActionInterceptor…).
 export 'src/action_interceptor.dart';
+export 'src/custom_screen.dart' show PLYCustomScreenBuilder;
 export 'src/ply_models.dart';
 export 'src/presentation.dart';
 export 'src/presentation_builder.dart';
@@ -145,6 +149,50 @@ class Purchasely {
     return await _channel.invokeMethod('clientPresentationClosed',
         <String, dynamic>{'presentation': presentation.toMap()});
   }
+
+  // --- Custom Screens ---
+
+  /// Renders the Custom Screens (`CLIENT` screens) of Purchasely flows, and a
+  /// `CLIENT` presentation you display, with the Dart function [entrypoint].
+  ///
+  /// The SDK starts a Flutter engine on [entrypoint] for each Custom Screen.
+  /// It runs in its own isolate: it shares no Dart state with the app and has
+  /// no plugin. Declare it at the top level of `lib/main.dart`, or give the
+  /// library of another file in [libraryUri] (`package:my_app/screens.dart`):
+  ///
+  /// ```dart
+  /// @pragma('vm:entry-point')
+  /// void purchaselyCustomScreen(List<String> args) {
+  ///   Purchasely.runCustomScreen(args, (context, presentation) =>
+  ///       MyCustomScreen(presentation: presentation));
+  /// }
+  /// ```
+  ///
+  /// Call it after `start()`. It replaces any previous provider.
+  static Future<void> setCustomScreenProvider({
+    String entrypoint = 'purchaselyCustomScreen',
+    String? libraryUri,
+  }) async {
+    if (entrypoint.trim().isEmpty) {
+      throw ArgumentError.value(entrypoint, 'entrypoint', 'must not be blank');
+    }
+    await _channel.invokeMethod('setCustomScreenProvider',
+        <String, dynamic>{'entrypoint': entrypoint, 'libraryUri': libraryUri});
+  }
+
+  /// Removes the provider set with [setCustomScreenProvider].
+  static Future<void> removeCustomScreenProvider() async {
+    await _channel.invokeMethod('removeCustomScreenProvider');
+  }
+
+  /// Runs a Custom Screen in the entrypoint given to
+  /// [setCustomScreenProvider]: pass the entrypoint arguments, and build the
+  /// screen from its presentation. Navigate with
+  /// [PLYPresentation.executeConnection], [PLYPresentation.back] and
+  /// [PLYPresentation.close].
+  static void runCustomScreen(
+          List<String> args, custom_screen.PLYCustomScreenBuilder builder) =>
+      custom_screen.runCustomScreen(args, builder);
 
   /// Removes the user attribute listener
   static void clearUserAttributeListener() {
