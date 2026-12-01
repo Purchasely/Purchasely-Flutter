@@ -46,13 +46,16 @@ final class CustomScreenViewController: FlutterViewController {
         // The app's plugin handles the SDK calls of the Custom Screen (`userLogin`, ...).
         // Event channels (listeners) stay on the app's engine.
         FlutterMethodChannel(name: "purchasely", binaryMessenger: engine.binaryMessenger)
-            .setMethodCallHandler { call, result in
-                guard let plugin = SwiftPurchaselyFlutterPlugin.shared else {
-                    result(FlutterMethodNotImplemented)
-                    return
-                }
-                plugin.handle(call, result: result)
-            }
+            .setMethodCallHandler(Self.forwardSdkCall)
+    }
+
+    /// Runs a `purchasely` call of a Custom Screen engine on the app's plugin.
+    static func forwardSdkCall(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+        guard let plugin = SwiftPurchaselyFlutterPlugin.shared else {
+            result(FlutterMethodNotImplemented)
+            return
+        }
+        plugin.handle(call, result: result)
     }
 
     required init(coder: NSCoder) {

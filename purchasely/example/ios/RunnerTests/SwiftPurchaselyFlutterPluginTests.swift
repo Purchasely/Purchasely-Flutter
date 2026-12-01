@@ -22,6 +22,24 @@ class SwiftPurchaselyFlutterPluginTests: XCTestCase {
         XCTAssertFalse(String(describing: SwiftPurchaselyFlutterPlugin.self).isEmpty)
     }
 
+    // MARK: - Custom Screen engine
+
+    func testCustomScreenEngineCallsTheSDKThroughTheAppPlugin() {
+        // The app's engine registers the plugin; a Custom Screen engine does not.
+        // A real FlutterEngine cannot run in this hostless bundle: use a fake registrar.
+        let registrar = FakeRegistrar()
+        SwiftPurchaselyFlutterPlugin.register(with: registrar)
+        XCTAssertNotNil(SwiftPurchaselyFlutterPlugin.shared)
+
+        let answered = expectation(description: "isAnonymous answered")
+        CustomScreenViewController.forwardSdkCall(FlutterMethodCall(methodName: "isAnonymous", arguments: nil)) { value in
+            XCTAssertTrue(value is Bool, "expected the app plugin's Bool, got \(String(describing: value))")
+            answered.fulfill()
+        }
+        wait(for: [answered], timeout: 5)
+        withExtendedLifetime(registrar) {}
+    }
+
     // MARK: - Initialization builder (v6)
 
     func testInitBuilderChainCompilesAndReturnsBuilder() {
@@ -714,4 +732,40 @@ private final class CustomScreenFakePresentation: NSObject, PLYPresentation {
     func exposed() {}
     func executeConnection(_ connection: PLYConnection?) { calls.append("executeConnection(\(connection?.id ?? "nil"))") }
     func preload(completion: @escaping ((any PLYPresentation)?, Error?) -> Void) {}
+}
+
+/// Registrar of a test "app engine": keeps the plugin alive, ignores the channels.
+private final class FakeRegistrar: NSObject, FlutterPluginRegistrar {
+    private let fakeMessenger = FakeMessenger()
+    private let fakeTextures = FakeTextures()
+    private var delegates: [FlutterPlugin] = []
+
+    var viewController: UIViewController? { nil }
+    func messenger() -> FlutterBinaryMessenger { fakeMessenger }
+    func textures() -> FlutterTextureRegistry { fakeTextures }
+    func register(_ factory: FlutterPlatformViewFactory, withId factoryId: String) {}
+    func register(_ factory: FlutterPlatformViewFactory, withId factoryId: String,
+                  gestureRecognizersBlockingPolicy: FlutterPlatformViewGestureRecognizersBlockingPolicy) {}
+    func publish(_ value: NSObject) {}
+    func addMethodCallDelegate(_ delegate: FlutterPlugin, channel: FlutterMethodChannel) {
+        delegates.append(delegate)
+    }
+    func addApplicationDelegate(_ delegate: FlutterPlugin) {}
+    func addSceneDelegate(_ delegate: FlutterSceneLifeCycleDelegate) {}
+    func lookupKey(forAsset asset: String) -> String { asset }
+    func lookupKey(forAsset asset: String, fromPackage package: String) -> String { asset }
+}
+
+private final class FakeMessenger: NSObject, FlutterBinaryMessenger {
+    func send(onChannel channel: String, message: Data?) {}
+    func send(onChannel channel: String, message: Data?, binaryReply callback: FlutterBinaryReply? = nil) {}
+    func setMessageHandlerOnChannel(_ channel: String,
+                                    binaryMessageHandler handler: FlutterBinaryMessageHandler? = nil) -> FlutterBinaryMessengerConnection { 0 }
+    func cleanUpConnection(_ connection: FlutterBinaryMessengerConnection) {}
+}
+
+private final class FakeTextures: NSObject, FlutterTextureRegistry {
+    func register(_ texture: FlutterTexture) -> Int64 { 0 }
+    func textureFrameAvailable(_ textureId: Int64) {}
+    func unregisterTexture(_ textureId: Int64) {}
 }
