@@ -1,4 +1,5 @@
 import XCTest
+import Flutter
 import Purchasely
 @testable import purchasely_flutter
 
@@ -648,4 +649,69 @@ class NativeViewCloseRequestTests: XCTestCase {
         XCTAssertTrue(current.parent === root, "A late close request of an old paywall must not remove the new one")
         XCTAssertTrue(current.view.superview === view.view())
     }
+
+}
+
+final class CustomScreenTests: XCTestCase {
+    func testCustomScreenCallsReachTheirPresentation() {
+        let presentation = CustomScreenFakePresentation()
+        CustomScreenViewController.register(presentation, id: "ply_cs_test")
+        func call(_ method: String, _ args: [String: Any] = [:]) -> Any? {
+            var answer: Any? = "unanswered"
+            CustomScreenViewController.handle(
+                FlutterMethodCall(methodName: method, arguments: args.merging(["customScreenId": "ply_cs_test"]) { $1 })
+            ) { answer = $0 }
+            return answer
+        }
+
+        let map = call("getPresentation") as? [String: Any]
+        XCTAssertNil(call("executeConnection"))
+        XCTAssertNil(call("executeConnection", ["connectionId": "unknown"]))
+        XCTAssertNil(call("back"))
+        XCTAssertNil(call("close"))
+
+        XCTAssertEqual(map?["customScreenId"] as? String, "ply_cs_test")
+        XCTAssertEqual(presentation.calls, ["executeConnection(nil)", "back", "close"],
+                       "An unknown connection id runs nothing")
+    }
+
+    func testCustomScreenCallForAnUnknownIdAnswersNil() {
+        var answer: Any? = "unanswered"
+        CustomScreenViewController.handle(
+            FlutterMethodCall(methodName: "close", arguments: ["customScreenId": "ply_cs_gone"])
+        ) { answer = $0 }
+        XCTAssertNil(answer)
+    }
+}
+
+private final class CustomScreenFakePresentation: NSObject, PLYPresentation {
+    var calls: [String] = []
+    var screenId: String = "byos"
+    var language: String = "en"
+    var placementId: String?
+    var audienceId: String?
+    var abTestId: String?
+    var abTestVariantId: String?
+    var campaignId: String?
+    var flowId: String?
+    var type: PLYPresentationType = .client
+    var controller: PLYPresentationViewController? { nil }
+    var plans: [PLYPresentationPlan] = []
+    var metadata: PLYPresentationMetadata? { nil }
+    var backgroundColor: UIColor? { nil }
+    var height: Int = 0
+    var transition: PLYTransition { .fullScreen }
+    var connections: Set<PLYConnection> = []
+    var isFlow: Bool = false
+    var onPresented: (((any PLYPresentation)?, Error?) -> Void)?
+    var onCloseRequested: (() -> Void)?
+    var onDismissed: ((PLYPresentationOutcome) -> Void)?
+
+    func display(from sourceViewController: UIViewController?) {}
+    func display(from sourceViewController: UIViewController?, transitionType: PLYTransition?) {}
+    func close() { calls.append("close") }
+    func back() { calls.append("back") }
+    func exposed() {}
+    func executeConnection(_ connection: PLYConnection?) { calls.append("executeConnection(\(connection?.id ?? "nil"))") }
+    func preload(completion: @escaping ((any PLYPresentation)?, Error?) -> Void) {}
 }

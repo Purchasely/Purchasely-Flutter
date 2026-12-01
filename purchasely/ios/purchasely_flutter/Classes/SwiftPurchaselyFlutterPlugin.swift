@@ -181,6 +181,19 @@ public class SwiftPurchaselyFlutterPlugin: NSObject, FlutterPlugin {
         case "clientPresentationClosed":
             clientPresentationClosed(arguments)
             result(true)
+        case "setCustomScreenProvider":
+            guard let entrypoint = arguments?["entrypoint"] as? String,
+                  !entrypoint.trimmingCharacters(in: .whitespaces).isEmpty else {
+                result(FlutterError(code: "ARG_INVALID", message: "setCustomScreenProvider: entrypoint cannot be blank", details: nil))
+                return
+            }
+            // The SDK keeps the delegate.
+            Purchasely.setCustomScreenViewControllerDelegate(
+                CustomScreenProvider(entrypoint: entrypoint, libraryUri: arguments?["libraryUri"] as? String))
+            result(true)
+        case "removeCustomScreenProvider":
+            Purchasely.removeCustomScreenViewControllerDelegate()
+            result(true)
 
         // --- action interceptor ---
         case "registerInterceptor":
@@ -834,6 +847,8 @@ public class SwiftPurchaselyFlutterPlugin: NSObject, FlutterPlugin {
                     "offerId": plan.offerId,
                 ]
             },
+            // A Set natively: sorted so both platforms deliver a stable order.
+            "connections": p.connections.map(\.id).sorted().map { ["id": $0] },
         ]
     }
 
