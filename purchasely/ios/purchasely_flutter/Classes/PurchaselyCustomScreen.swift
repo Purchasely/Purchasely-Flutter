@@ -4,7 +4,8 @@ import Purchasely
 
 /// Gives the SDK a view controller that runs the app's Custom Screen
 /// entrypoint for each Custom Screen step. Each screen gets its own engine,
-/// with no plugin: the plugin's statics belong to the app's engine.
+/// with no plugin: the plugin's statics belong to the app's engine. Its
+/// `purchasely` calls go to the app's plugin.
 final class CustomScreenProvider: NSObject, PLYCustomScreenViewControllerDelegate {
     private static let engineGroup = FlutterEngineGroup(name: "io.purchasely.custom-screens", project: nil)
 
@@ -42,6 +43,16 @@ final class CustomScreenViewController: FlutterViewController {
         super.init(engine: engine, nibName: nil, bundle: nil)
         FlutterMethodChannel(name: "purchasely-custom-screen", binaryMessenger: engine.binaryMessenger)
             .setMethodCallHandler(Self.handle)
+        // The app's plugin handles the SDK calls of the Custom Screen (`userLogin`, ...).
+        // Event channels (listeners) stay on the app's engine.
+        FlutterMethodChannel(name: "purchasely", binaryMessenger: engine.binaryMessenger)
+            .setMethodCallHandler { call, result in
+                guard let plugin = SwiftPurchaselyFlutterPlugin.shared else {
+                    result(FlutterMethodNotImplemented)
+                    return
+                }
+                plugin.handle(call, result: result)
+            }
     }
 
     required init(coder: NSCoder) {

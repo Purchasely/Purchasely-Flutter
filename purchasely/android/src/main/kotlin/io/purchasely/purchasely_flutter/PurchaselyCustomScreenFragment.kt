@@ -48,6 +48,8 @@ class PurchaselyCustomScreenFragment : Fragment() {
         ).also {
             MethodChannel(it.dartExecutor.binaryMessenger, PurchaselyFlutterPlugin.CUSTOM_SCREEN_CHANNEL)
                 .setMethodCallHandler(PurchaselyFlutterPlugin::handleCustomScreenCall)
+            MethodChannel(it.dartExecutor.binaryMessenger, "purchasely")
+                .setMethodCallHandler(PurchaselyFlutterPlugin::forwardCustomScreenSdkCall)
         }
     }
 

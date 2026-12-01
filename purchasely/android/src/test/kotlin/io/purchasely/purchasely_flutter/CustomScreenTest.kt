@@ -31,6 +31,27 @@ class CustomScreenTest {
     fun tearDown() = unmockkAll()
 
     @Test
+    fun `a Custom Screen engine calls the SDK through the app's plugin`() {
+        mockkStatic(Purchasely::class)
+        every { Purchasely.isAnonymous() } returns true
+        val result = mockk<MethodChannel.Result>(relaxed = true)
+        val binding = mockk<io.flutter.embedding.engine.plugins.FlutterPlugin.FlutterPluginBinding>(relaxed = true)
+        val plugin = PurchaselyFlutterPlugin()
+
+        // No app plugin attached: the call is not implemented.
+        PurchaselyFlutterPlugin.forwardCustomScreenSdkCall(MethodCall("isAnonymous", null), result)
+        verify { result.notImplemented() }
+
+        plugin.onAttachedToEngine(binding)
+        PurchaselyFlutterPlugin.forwardCustomScreenSdkCall(MethodCall("isAnonymous", null), result)
+        verify { result.success(true) }
+
+        plugin.onDetachedFromEngine(binding)
+        PurchaselyFlutterPlugin.forwardCustomScreenSdkCall(MethodCall("isAnonymous", null), result)
+        verify(exactly = 2) { result.notImplemented() }
+    }
+
+    @Test
     fun `the provider hands a Fragment and the channel drives its presentation`() {
         mockkStatic(Purchasely::class)
         val provider = slot<PLYCustomScreenProvider>()

@@ -95,6 +95,7 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
 
     override fun onDetachedFromEngine(@NonNull binding: FlutterPlugin.FlutterPluginBinding) {
         channel.setMethodCallHandler(null)
+        if (appPlugin === this) appPlugin = null
         // The native redemption listener is registered on the SDK builder at start() and
         // has no unregister, so it outlives the engine. Clearing the sink here is what
         // stops it posting onto a dead engine: a cached handle that a second teardown path
@@ -121,6 +122,7 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
     override fun onAttachedToEngine(@NonNull flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
         channel = MethodChannel(flutterPluginBinding.binaryMessenger, "purchasely")
         channel.setMethodCallHandler(this)
+        appPlugin = this
         context = flutterPluginBinding.applicationContext
 
         eventChannel = EventChannel(flutterPluginBinding.binaryMessenger, "purchasely-events")
@@ -1688,6 +1690,19 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
         val loadedPresentations = ConcurrentHashMap<String, PLYPresentationBase.Loaded>()
 
         const val CUSTOM_SCREEN_CHANNEL = "purchasely-custom-screen"
+
+        /** The plugin of the app's engine. A Custom Screen engine forwards its `purchasely` calls to it. */
+        @Volatile
+        private var appPlugin: PurchaselyFlutterPlugin? = null
+
+        /**
+         * Handles a `purchasely` call of a Custom Screen engine with the app's plugin, so a
+         * Custom Screen can call the SDK (`userLogin`, `setUserAttribute`, ...). Event
+         * channels (listeners) stay on the app's engine.
+         */
+        fun forwardCustomScreenSdkCall(call: MethodCall, result: Result) {
+            appPlugin?.onMethodCall(call, result) ?: result.notImplemented()
+        }
 
         /** Presentations of the Custom Screens on display, by the id their engine runs with. */
         private val customScreenPresentations = ConcurrentHashMap<String, PLYPresentationBase.Loaded>()

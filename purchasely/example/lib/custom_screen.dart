@@ -30,10 +30,8 @@ class CustomScreen extends StatelessWidget {
   }
 }
 
-/// Custom Screen `byos_login`: a login form, then the default connection.
-/// The Custom Screen engine has no plugins (only the Custom Screen channel),
-/// so it cannot call `Purchasely.userLogin`: the app logs the user in from
-/// its own engine.
+/// Custom Screen `byos_login`: logs the user in, then runs the default
+/// connection.
 class _LoginScreen extends StatefulWidget {
   const _LoginScreen({required this.presentation});
 
@@ -52,7 +50,10 @@ class _LoginScreenState extends State<_LoginScreen> {
     super.dispose();
   }
 
-  void _login() => widget.presentation.executeConnection();
+  Future<void> _login() async {
+    await Purchasely.userLogin(_userId.text.trim());
+    widget.presentation.executeConnection();
+  }
 
   @override
   Widget build(BuildContext context) {
