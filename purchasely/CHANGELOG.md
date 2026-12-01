@@ -7,6 +7,13 @@
   parent scroll view does not scroll from there. Pass a tap and a horizontal
   drag recognizer to let vertical drags scroll the parent. Without the
   parameter, nothing changes. iOS ignores it.
+- Custom Screens (BYOS): `Purchasely.setCustomScreenProvider(entrypoint:, libraryUri:)`
+  runs a Dart entrypoint in its own engine for the `client` steps of
+  Purchasely flows and for a displayed `client` presentation. The entrypoint
+  calls `Purchasely.runCustomScreen(args, builder)`; the widget navigates with
+  `PLYPresentation.executeConnection([connectionId])`, `back()` and `close()`.
+  Also `removeCustomScreenProvider()`, `PLYPresentation.connections`
+  (`PLYConnection`) and `PLYPresentation.customScreenId`.
 
 ## 6.3.0
 
