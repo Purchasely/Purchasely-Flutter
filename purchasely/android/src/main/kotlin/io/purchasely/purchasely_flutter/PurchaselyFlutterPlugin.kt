@@ -305,6 +305,11 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
                 clientPresentationClosed(args?.get("presentation") as? Map<*, *>)
                 result.safeSuccess(true)
             }
+            "setCustomScreenProvider" -> setCustomScreenProvider(args, result)
+            "removeCustomScreenProvider" -> {
+                Purchasely.setCustomScreenProvider(null)
+                result.safeSuccess(true)
+            }
 
             // --- action interceptor ---
             "registerInterceptor" -> registerInterceptor(args, result)
@@ -1599,6 +1604,25 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
     private val job = SupervisorJob()
     override val coroutineContext = job + Dispatchers.Main
 
+    private fun setCustomScreenProvider(args: Map<String, Any?>?, result: Result) {
+        val entrypoint = args?.get("entrypoint") as? String
+        if (entrypoint.isNullOrBlank()) {
+            result.safeError("ARG_INVALID", "setCustomScreenProvider: entrypoint cannot be blank", null)
+            return
+        }
+        val libraryUri = args["libraryUri"] as? String
+        Purchasely.setCustomScreenProvider(object : PLYCustomScreenProvider {
+            override fun onCustomScreenRequested(presentation: PLYPresentationBase.Loaded): PLYCustomScreen {
+                val customScreenId = "ply_cs_${UUID.randomUUID()}"
+                customScreenPresentations[customScreenId] = presentation
+                return PLYCustomScreen.Fragment(
+                    PurchaselyCustomScreenFragment.newInstance(customScreenId, entrypoint, libraryUri)
+                )
+            }
+        })
+        result.safeSuccess(true)
+    }
+
     private fun Result.safeSuccess(map: Map<String, Any?>) {
         try {
             this.success(map)
@@ -1662,6 +1686,48 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
                 }
             )
         val loadedPresentations = ConcurrentHashMap<String, PLYPresentationBase.Loaded>()
+
+        const val CUSTOM_SCREEN_CHANNEL = "purchasely-custom-screen"
+
+        /** Presentations of the Custom Screens on display, by the id their engine runs with. */
+        private val customScreenPresentations = ConcurrentHashMap<String, PLYPresentationBase.Loaded>()
+
+        fun releaseCustomScreen(customScreenId: String) {
+            customScreenPresentations.remove(customScreenId)
+        }
+
+        /** Handles the calls of a Custom Screen engine, on the main thread. */
+        fun handleCustomScreenCall(call: MethodCall, result: Result) {
+            val customScreenId = call.argument<String>("customScreenId")
+            val presentation = customScreenId?.let { customScreenPresentations[it] }
+            if (presentation == null) {
+                Log.w("Purchasely", "[Purchasely] ${call.method} ignored: no Custom Screen $customScreenId")
+                result.success(null)
+                return
+            }
+            when (call.method) {
+                "getPresentation" -> {
+                    result.success(presentationToMap(presentation) + ("customScreenId" to customScreenId))
+                    return
+                }
+                "executeConnection" -> {
+                    val connectionId = call.argument<String>("connectionId")
+                    val connection = connectionId?.let { id -> presentation.connections.firstOrNull { it.id == id } }
+                    if (connectionId != null && connection == null) {
+                        Log.w("Purchasely", "[Purchasely] executeConnection ignored: no connection $connectionId on ${presentation.screenId}")
+                    } else {
+                        presentation.execute(connection)
+                    }
+                }
+                "back" -> presentation.back()
+                "close" -> presentation.close()
+                else -> {
+                    result.notImplemented()
+                    return
+                }
+            }
+            result.success(null)
+        }
         val displayCallbacks = ConcurrentHashMap<String, (PLYPresentationOutcome) -> Unit>()
         private val inlineExposureHandles = LinkedHashMap<String, PLYPresentationBase.Loaded>()
 
@@ -1731,6 +1797,7 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
                 "type" to p.type.ordinal,
                 "height" to p.height,
                 "plans" to p.plans.map { plan -> presentationPlanToMap(plan) },
+                "connections" to p.connections.map { mapOf("id" to it.id) },
             )
         }
 

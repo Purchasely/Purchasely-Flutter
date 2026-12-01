@@ -813,4 +813,28 @@ class PurchaselyFlutterPluginTest {
     }
 
     // endregion
+
+    // region Custom Screens
+
+    @Test
+    fun `setCustomScreenProvider rejects a blank entrypoint`() {
+        mockkStatic(Purchasely::class)
+
+        plugin.onMethodCall(MethodCall("setCustomScreenProvider", mapOf("entrypoint" to " ")), mockResult)
+
+        verify { mockResult.error("ARG_INVALID", any(), null) }
+    }
+
+    @Test
+    fun `removeCustomScreenProvider clears the native provider`() {
+        mockkStatic(Purchasely::class)
+        every { Purchasely.setCustomScreenProvider(any()) } just runs
+
+        plugin.onMethodCall(MethodCall("removeCustomScreenProvider", null), mockResult)
+
+        verify { Purchasely.setCustomScreenProvider(null) }
+        verify { mockResult.success(true) }
+    }
+
+    // endregion
 }
