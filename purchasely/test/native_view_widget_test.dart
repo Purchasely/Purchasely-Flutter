@@ -179,6 +179,27 @@ void main() {
       }
     });
 
+    testWidgets('ignores androidGestureRecognizers on iOS',
+        (WidgetTester tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        final view = PLYPresentationView(
+          request: PLYPresentationBuilder.placement('home').build(),
+          androidGestureRecognizers: {
+            Factory<TapGestureRecognizer>(() => TapGestureRecognizer()),
+          },
+        );
+
+        await tester.pumpWidget(MaterialApp(home: Scaffold(body: view)));
+        await tester.pumpAndSettle();
+
+        final uiKitView = tester.widget<UiKitView>(find.byType(UiKitView));
+        expect(uiKitView.gestureRecognizers, isNull);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+
     testWidgets('build returns Text for unsupported platform',
         (WidgetTester tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
