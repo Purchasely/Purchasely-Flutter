@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -100,6 +101,64 @@ void main() {
       }
     });
 
+    group('androidGestureRecognizers', () {
+      // Mounts the view on Android until the platform view is created and
+      // PlatformViewLink builds its AndroidViewSurface.
+      Future<AndroidViewSurface> pumpSurface(
+          WidgetTester tester, PLYPresentationView view) async {
+        messenger.setMockMethodCallHandler(
+            SystemChannels.platform_views, (call) async => null);
+        addTearDown(() => messenger.setMockMethodCallHandler(
+            SystemChannels.platform_views, null));
+        await tester.pumpWidget(MaterialApp(home: Scaffold(body: view)));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        return tester
+            .widget<AndroidViewSurface>(find.byType(AndroidViewSurface));
+      }
+
+      testWidgets('claims every gesture when not set',
+          (WidgetTester tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        try {
+          final surface = await pumpSurface(
+            tester,
+            PLYPresentationView(
+                request: PLYPresentationBuilder.placement('home').build()),
+          );
+
+          final recognizer = surface.gestureRecognizers.single.constructor();
+          expect(recognizer, isA<EagerGestureRecognizer>());
+          recognizer.dispose();
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+
+      testWidgets('hands the app set to the Android surface',
+          (WidgetTester tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        try {
+          final recognizers = <Factory<OneSequenceGestureRecognizer>>{
+            Factory<TapGestureRecognizer>(() => TapGestureRecognizer()),
+            Factory<HorizontalDragGestureRecognizer>(
+                () => HorizontalDragGestureRecognizer()),
+          };
+          final surface = await pumpSurface(
+            tester,
+            PLYPresentationView(
+              request: PLYPresentationBuilder.placement('home').build(),
+              androidGestureRecognizers: recognizers,
+            ),
+          );
+
+          expect(surface.gestureRecognizers, same(recognizers));
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+    });
+
     testWidgets('renders a UiKitView with the requestId on iOS',
         (WidgetTester tester) async {
       final previousPlatform = debugDefaultTargetPlatformOverride;
@@ -117,6 +176,27 @@ void main() {
         expect(params['requestId'], request.requestId);
       } finally {
         debugDefaultTargetPlatformOverride = previousPlatform;
+      }
+    });
+
+    testWidgets('ignores androidGestureRecognizers on iOS',
+        (WidgetTester tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        final view = PLYPresentationView(
+          request: PLYPresentationBuilder.placement('home').build(),
+          androidGestureRecognizers: {
+            Factory<TapGestureRecognizer>(() => TapGestureRecognizer()),
+          },
+        );
+
+        await tester.pumpWidget(MaterialApp(home: Scaffold(body: view)));
+        await tester.pumpAndSettle();
+
+        final uiKitView = tester.widget<UiKitView>(find.byType(UiKitView));
+        expect(uiKitView.gestureRecognizers, isNull);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
       }
     });
 

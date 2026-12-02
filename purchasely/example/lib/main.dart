@@ -6,6 +6,7 @@ import 'dart:developer';
 
 import 'package:purchasely_flutter/purchasely_flutter.dart';
 
+import 'article_screen.dart';
 import 'presentation_screen.dart';
 import 'presentation_demo_screen.dart';
 
@@ -493,6 +494,15 @@ class _MyAppState extends State<MyApp> {
                 displayPresentationInline(context);
               },
               child: const Text('Display presentation (Inline View)'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.only(left: 20.0, right: 30.0),
+              ),
+              onPressed: () => navigatorKey.currentState?.push(
+                  MaterialPageRoute<void>(
+                      builder: (_) => const ArticleScreen())),
+              child: const Text('Inline paywall in an article'),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(

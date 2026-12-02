@@ -906,6 +906,46 @@ Expanded(
 );
 ```
 
+### Inline paywall inside a scroll view (Android)
+
+On Android, the inline paywall claims every gesture that starts on it. In a
+scrolling parent (an article, a `ListView`), a swipe that starts on the paywall
+does not scroll the parent. Pass `androidGestureRecognizers` with a tap and a
+horizontal drag recognizer: taps and horizontal swipes stay on the paywall, and
+vertical drags scroll the parent. iOS ignores the parameter and already scrolls
+the parent.
+
+```dart
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+
+ListView(
+  children: [
+    // ... article content
+    SizedBox(
+      height: 360,
+      child: PLYPresentationView(
+        request: request,
+        androidGestureRecognizers: {
+          Factory<TapGestureRecognizer>(() => TapGestureRecognizer()),
+          Factory<HorizontalDragGestureRecognizer>(
+              () => HorizontalDragGestureRecognizer()),
+        },
+      ),
+    ),
+    // ... article content
+  ],
+);
+```
+
+- Give each `Factory` its own recognizer type. Two factories of the same type
+  (two `Factory<OneSequenceGestureRecognizer>`) fail an assertion.
+- Vertical drags go to the parent, so a paywall taller than its view can no
+  longer scroll its own content. Give the view the height of the paywall, and
+  test with a large font size.
+- The set is read when the native view is created. To change it, give the
+  widget a new `key`.
+
 ---
 
 ## Deeplinks Management
