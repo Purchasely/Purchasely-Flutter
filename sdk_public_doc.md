@@ -937,6 +937,9 @@ Use `libraryUri` when the entrypoint is in another file:
   `Purchasely.userLogin`): the plugin of your app's engine runs them. The
   `Purchasely` listeners and streams (events, purchases, user attributes)
   stay on your app's engine: listen to them there.
+- Android: the Custom Screen engine is not attached to an Activity, so a
+  plugin that needs one fails there (for example, `image_picker` returns its
+  `no_activity` error). Plugins that use only the application context work.
 - iOS: `back()` closes the whole flow. To go back one step, use a connection
   that goes back.
 - A `client` presentation displayed outside a flow: on Android, `close()` does

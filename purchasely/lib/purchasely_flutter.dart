@@ -156,8 +156,13 @@ class Purchasely {
   /// `CLIENT` presentation you display, with the Dart function [entrypoint].
   ///
   /// The SDK starts a Flutter engine on [entrypoint] for each Custom Screen.
-  /// It runs in its own isolate: it shares no Dart state with the app and has
-  /// no plugin. Declare it at the top level of `lib/main.dart`, or give the
+  /// It runs in its own isolate: it shares no Dart state with the app. The
+  /// engine registers the app's plugins. Its `Purchasely` calls run through
+  /// the plugin of the app's engine, and the `Purchasely` listeners stay on
+  /// the app's engine. On Android, the engine is not attached to an Activity:
+  /// a plugin that needs one (an image picker, a permission request) fails.
+  ///
+  /// Declare it at the top level of `lib/main.dart`, or give the
   /// library of another file in [libraryUri] (`package:my_app/screens.dart`):
   ///
   /// ```dart

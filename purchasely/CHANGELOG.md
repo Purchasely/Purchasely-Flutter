@@ -17,6 +17,7 @@
   The Custom Screen engine registers the app's plugins. The entrypoint can
   call the `Purchasely` methods (`userLogin`, ...): the plugin of the app's
   engine runs them. The `Purchasely` listeners stay on the app's engine.
+  On Android, a plugin that needs an Activity fails in a Custom Screen.
 
 ## 6.3.0
 

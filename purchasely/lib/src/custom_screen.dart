@@ -1,9 +1,9 @@
 // Purchasely SDK — Custom Screens.
 //
 // A Custom Screen runs in its own Flutter engine, started by the native SDK on
-// the entrypoint given to `Purchasely.setCustomScreenProvider`. That engine has
-// no plugin: it talks to the native presentation of its step through
-// [customScreenChannel] only.
+// the entrypoint given to `Purchasely.setCustomScreenProvider`. That engine
+// registers the app's plugins. It talks to the native presentation of its step
+// through [customScreenChannel].
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';

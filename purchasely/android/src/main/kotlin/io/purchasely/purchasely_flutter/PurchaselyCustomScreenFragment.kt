@@ -19,6 +19,9 @@ import io.flutter.plugin.common.MethodChannel
  * engine lives as long as the fragment, so the screen keeps its state while
  * the flow shows a later step. It registers the app's plugins. The Purchasely
  * plugin attaches as a forwarder: its statics belong to the app's engine.
+ * The engine is not attached to the activity: the host is the SDK's flow
+ * activity, which does not forward activity results or permission answers.
+ * Attached, a plugin would wait for them forever; detached, it fails at once.
  */
 class PurchaselyCustomScreenFragment : Fragment() {
     private var engine: FlutterEngine? = null
