@@ -16,14 +16,16 @@ wait_for_suite_marker() {
     echo "[modal_dismissible_driver_ios] SUITE_LOG not set; manual mode"
     return 0
   fi
-  for _ in $(seq 1 120); do
+  # The first marker of a suite comes after the Xcode build (50-95 s on CI).
+  # 280 s stays under the 300 s watchdog of one attempt.
+  for _ in $(seq 1 280); do
     if [ -f "$SUITE_LOG" ] && grep -q "$marker" "$SUITE_LOG"; then
       echo "[modal_dismissible_driver_ios] observed $marker"
       return 0
     fi
     sleep 1
   done
-  echo "[modal_dismissible_driver_ios] missing $marker after 120s"
+  echo "[modal_dismissible_driver_ios] missing $marker after 280s"
   return 1
 }
 

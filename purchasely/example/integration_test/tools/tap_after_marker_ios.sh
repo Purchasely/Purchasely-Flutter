@@ -41,7 +41,9 @@ app_geometry() {
   return 1
 }
 
-for _ in $(seq 1 120); do
+# The first marker of a suite comes after the Xcode build (50-95 s on CI).
+# 280 s stays under the 300 s watchdog of one attempt.
+for _ in $(seq 1 280); do
   if [ -f "$SUITE_LOG" ] && grep -q "$MARKER" "$SUITE_LOG"; then
     geom=$(app_geometry)
     if [ -n "$geom" ]; then
@@ -64,5 +66,5 @@ for _ in $(seq 1 120); do
   sleep 1
 done
 
-echo "[tap_after_marker_ios] missing $MARKER after 120s"
+echo "[tap_after_marker_ios] missing $MARKER after 280s"
 exit 1
