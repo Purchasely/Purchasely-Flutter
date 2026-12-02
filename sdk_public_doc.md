@@ -29,9 +29,10 @@ guide.
 9. [Custom User Attributes](#custom-user-attributes)
 10. [Event Listeners](#event-listeners)
 11. [Pre-fetching Screens](#pre-fetching-screens)
-12. [Inline Presentations](#inline-presentations)
-13. [Deeplinks Management](#deeplinks-management)
-14. [Platform-Specific Features](#platform-specific-features)
+12. [Custom Screens](#custom-screens-640)
+13. [Inline Presentations](#inline-presentations)
+14. [Deeplinks Management](#deeplinks-management)
+15. [Platform-Specific Features](#platform-specific-features)
 
 ---
 
@@ -857,7 +858,8 @@ try {
 | `deactivated` | No paywall for this placement |
 | `client` | Your own paywall (BYOS) |
 
-`display()` on a `deactivated` or `client` presentation shows nothing. The
+`display()` on a `deactivated` presentation, or on a `client` presentation
+when no Custom Screen provider is set, shows nothing. The
 future resolves once with an outcome that carries the presentation, with no
 error and no purchase result. The native SDK still sends `EXPERIMENT_EXPOSED`
 for a `deactivated` presentation.
@@ -873,6 +875,77 @@ if (presentation.type == PLYPresentationType.deactivated) {
   await presentation.exposed();
 }
 ```
+
+---
+
+## Custom Screens (6.4.0)
+
+A Custom Screen is a `client` screen rendered by your app: a step of a
+Purchasely flow, or a `client` presentation you `display()`. The SDK keeps the
+flow (transitions, navigation) and runs your Flutter widget in the step.
+
+Declare an entrypoint at the top level of `lib/main.dart`, and register it
+after `start()`:
+
+```dart
+@pragma('vm:entry-point')
+void purchaselyCustomScreen(List<String> args) {
+  Purchasely.runCustomScreen(args, (context, presentation) =>
+      MyCustomScreen(presentation: presentation));
+}
+
+// after Purchasely.apiKey(...).start()
+await Purchasely.setCustomScreenProvider(); // entrypoint: 'purchaselyCustomScreen'
+```
+
+The widget gets the presentation of the step. Navigate with it:
+
+```dart
+class MyCustomScreen extends StatelessWidget {
+  const MyCustomScreen({super.key, required this.presentation});
+  final PLYPresentation presentation;
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        home: Scaffold(
+          body: Column(children: [
+            for (final connection in presentation.connections)
+              ElevatedButton(
+                onPressed: () => presentation.executeConnection(connection.id),
+                child: Text(connection.id ?? ''),
+              ),
+            ElevatedButton(
+                onPressed: () => presentation.executeConnection(),
+                child: const Text('Continue')),
+            ElevatedButton(onPressed: presentation.back, child: const Text('Back')),
+            ElevatedButton(onPressed: presentation.close, child: const Text('Close')),
+          ]),
+        ),
+      );
+}
+```
+
+`executeConnection()` without an id runs the default connection of the step.
+Use `libraryUri` when the entrypoint is in another file:
+`setCustomScreenProvider(entrypoint: 'myScreen', libraryUri: 'package:my_app/screens.dart')`.
+`removeCustomScreenProvider()` removes the provider.
+
+- The entrypoint runs in its own Flutter engine and isolate: it shares no Dart
+  state with your app. The engine registers your app's plugins, so the
+  Custom Screen can use them (for example `firebase_auth` or
+  `shared_preferences`). It can call the `Purchasely` methods (for example
+  `Purchasely.userLogin`): the plugin of your app's engine runs them. The
+  `Purchasely` listeners and streams (events, purchases, user attributes)
+  stay on your app's engine: listen to them there.
+- Android: the Custom Screen engine is not attached to an Activity, so a
+  plugin that needs one fails there (for example, `image_picker` returns its
+  `no_activity` error). Plugins that use only the application context work.
+- iOS: `back()` closes the whole flow. To go back one step, use a connection
+  that goes back.
+- A `client` presentation displayed outside a flow: on Android, `close()` does
+  not close it (use `back()`); on iOS, `display()` does not complete after
+  `close()`. Prefer a flow.
+- A Custom Screen is not shown inside `PLYPresentationView`.
 
 ---
 

@@ -143,7 +143,17 @@ public class SwiftPurchaselyFlutterPlugin: NSObject, FlutterPlugin {
         return shared?.presentationToMap(presentation, requestId: requestId) ?? [:]
     }
 
+    /// True while a Custom Screen engine registers its plugins (main thread).
+    static var registeringCustomScreenEngine = false
+
     public static func register(with registrar: FlutterPluginRegistrar) {
+        if registeringCustomScreenEngine {
+            // A Custom Screen engine: forward the SDK calls to the app's plugin, and keep
+            // `shared` and the event channels on the app's engine.
+            FlutterMethodChannel(name: "purchasely", binaryMessenger: registrar.messenger())
+                .setMethodCallHandler(CustomScreenViewController.forwardSdkCall)
+            return
+        }
         let channel = FlutterMethodChannel(name: "purchasely",
                                            binaryMessenger: registrar.messenger())
 
@@ -180,6 +190,19 @@ public class SwiftPurchaselyFlutterPlugin: NSObject, FlutterPlugin {
             result(true)
         case "clientPresentationClosed":
             clientPresentationClosed(arguments)
+            result(true)
+        case "setCustomScreenProvider":
+            guard let entrypoint = arguments?["entrypoint"] as? String,
+                  !entrypoint.trimmingCharacters(in: .whitespaces).isEmpty else {
+                result(FlutterError(code: "ARG_INVALID", message: "setCustomScreenProvider: entrypoint cannot be blank", details: nil))
+                return
+            }
+            // The SDK keeps the delegate.
+            Purchasely.setCustomScreenViewControllerDelegate(
+                CustomScreenProvider(entrypoint: entrypoint, libraryUri: arguments?["libraryUri"] as? String))
+            result(true)
+        case "removeCustomScreenProvider":
+            Purchasely.removeCustomScreenViewControllerDelegate()
             result(true)
 
         // --- action interceptor ---
@@ -834,6 +857,8 @@ public class SwiftPurchaselyFlutterPlugin: NSObject, FlutterPlugin {
                     "offerId": plan.offerId,
                 ]
             },
+            // A Set natively: sorted so both platforms deliver a stable order.
+            "connections": p.connections.map(\.id).sorted().map { ["id": $0] },
         ]
     }
 

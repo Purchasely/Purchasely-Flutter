@@ -1,4 +1,5 @@
 import XCTest
+import Flutter
 import Purchasely
 @testable import purchasely_flutter
 
@@ -19,6 +20,40 @@ class SwiftPurchaselyFlutterPluginTests: XCTestCase {
     func testPluginTypeIsReachable() {
         // The public plugin entry point must exist and be referenceable.
         XCTAssertFalse(String(describing: SwiftPurchaselyFlutterPlugin.self).isEmpty)
+    }
+
+    // MARK: - Custom Screen engine
+
+    func testCustomScreenEngineCallsTheSDKThroughTheAppPlugin() {
+        // The app's engine registers the plugin; a Custom Screen engine does not.
+        // A real FlutterEngine cannot run in this hostless bundle: use a fake registrar.
+        let registrar = FakeRegistrar()
+        SwiftPurchaselyFlutterPlugin.register(with: registrar)
+        XCTAssertNotNil(SwiftPurchaselyFlutterPlugin.shared)
+
+        let answered = expectation(description: "isAnonymous answered")
+        CustomScreenViewController.forwardSdkCall(FlutterMethodCall(methodName: "isAnonymous", arguments: nil)) { value in
+            XCTAssertTrue(value is Bool, "expected the app plugin's Bool, got \(String(describing: value))")
+            answered.fulfill()
+        }
+        wait(for: [answered], timeout: 5)
+        withExtendedLifetime(registrar) {}
+    }
+
+    func testCustomScreenEngineRegistrationKeepsTheAppPlugin() {
+        let appRegistrar = FakeRegistrar()
+        SwiftPurchaselyFlutterPlugin.register(with: appRegistrar)
+        let appPlugin = SwiftPurchaselyFlutterPlugin.shared
+
+        let screenRegistrar = FakeRegistrar()
+        SwiftPurchaselyFlutterPlugin.registeringCustomScreenEngine = true
+        SwiftPurchaselyFlutterPlugin.register(with: screenRegistrar)
+        SwiftPurchaselyFlutterPlugin.registeringCustomScreenEngine = false
+
+        XCTAssertTrue(SwiftPurchaselyFlutterPlugin.shared === appPlugin)
+        XCTAssertEqual(screenRegistrar.methodCallDelegateCount, 0)
+        XCTAssertEqual(screenRegistrar.messengerHandlers, ["purchasely"])
+        withExtendedLifetime(appRegistrar) {}
     }
 
     // MARK: - Initialization builder (v6)
@@ -648,4 +683,111 @@ class NativeViewCloseRequestTests: XCTestCase {
         XCTAssertTrue(current.parent === root, "A late close request of an old paywall must not remove the new one")
         XCTAssertTrue(current.view.superview === view.view())
     }
+
+}
+
+final class CustomScreenTests: XCTestCase {
+    func testCustomScreenCallsReachTheirPresentation() {
+        let presentation = CustomScreenFakePresentation()
+        CustomScreenViewController.register(presentation, id: "ply_cs_test")
+        func call(_ method: String, _ args: [String: Any] = [:]) -> Any? {
+            var answer: Any? = "unanswered"
+            CustomScreenViewController.handle(
+                FlutterMethodCall(methodName: method, arguments: args.merging(["customScreenId": "ply_cs_test"]) { $1 })
+            ) { answer = $0 }
+            return answer
+        }
+
+        let map = call("getPresentation") as? [String: Any]
+        XCTAssertNil(call("executeConnection"))
+        XCTAssertNil(call("executeConnection", ["connectionId": "unknown"]))
+        XCTAssertNil(call("back"))
+        XCTAssertNil(call("close"))
+
+        XCTAssertEqual(map?["customScreenId"] as? String, "ply_cs_test")
+        XCTAssertEqual(presentation.calls, ["executeConnection(nil)", "back", "close"],
+                       "An unknown connection id runs nothing")
+    }
+
+    func testCustomScreenCallForAnUnknownIdAnswersNil() {
+        var answer: Any? = "unanswered"
+        CustomScreenViewController.handle(
+            FlutterMethodCall(methodName: "close", arguments: ["customScreenId": "ply_cs_gone"])
+        ) { answer = $0 }
+        XCTAssertNil(answer)
+    }
+}
+
+private final class CustomScreenFakePresentation: NSObject, PLYPresentation {
+    var calls: [String] = []
+    var screenId: String = "byos"
+    var language: String = "en"
+    var placementId: String?
+    var audienceId: String?
+    var abTestId: String?
+    var abTestVariantId: String?
+    var campaignId: String?
+    var flowId: String?
+    var type: PLYPresentationType = .client
+    var controller: PLYPresentationViewController? { nil }
+    var plans: [PLYPresentationPlan] = []
+    var metadata: PLYPresentationMetadata? { nil }
+    var backgroundColor: UIColor? { nil }
+    var height: Int = 0
+    var transition: PLYTransition { .fullScreen }
+    var connections: Set<PLYConnection> = []
+    var isFlow: Bool = false
+    var onPresented: (((any PLYPresentation)?, Error?) -> Void)?
+    var onCloseRequested: (() -> Void)?
+    var onDismissed: ((PLYPresentationOutcome) -> Void)?
+
+    func display(from sourceViewController: UIViewController?) {}
+    func display(from sourceViewController: UIViewController?, transitionType: PLYTransition?) {}
+    func close() { calls.append("close") }
+    func back() { calls.append("back") }
+    func exposed() {}
+    func executeConnection(_ connection: PLYConnection?) { calls.append("executeConnection(\(connection?.id ?? "nil"))") }
+    func preload(completion: @escaping ((any PLYPresentation)?, Error?) -> Void) {}
+}
+
+/// Registrar of a test "app engine": keeps the plugin alive, ignores the channels.
+private final class FakeRegistrar: NSObject, FlutterPluginRegistrar {
+    private let fakeMessenger = FakeMessenger()
+    var methodCallDelegateCount: Int { delegates.count }
+    var messengerHandlers: [String] { fakeMessenger.channels }
+    private let fakeTextures = FakeTextures()
+    private var delegates: [FlutterPlugin] = []
+
+    var viewController: UIViewController? { nil }
+    func messenger() -> FlutterBinaryMessenger { fakeMessenger }
+    func textures() -> FlutterTextureRegistry { fakeTextures }
+    func register(_ factory: FlutterPlatformViewFactory, withId factoryId: String) {}
+    func register(_ factory: FlutterPlatformViewFactory, withId factoryId: String,
+                  gestureRecognizersBlockingPolicy: FlutterPlatformViewGestureRecognizersBlockingPolicy) {}
+    func publish(_ value: NSObject) {}
+    func addMethodCallDelegate(_ delegate: FlutterPlugin, channel: FlutterMethodChannel) {
+        delegates.append(delegate)
+    }
+    func addApplicationDelegate(_ delegate: FlutterPlugin) {}
+    func addSceneDelegate(_ delegate: FlutterSceneLifeCycleDelegate) {}
+    func lookupKey(forAsset asset: String) -> String { asset }
+    func lookupKey(forAsset asset: String, fromPackage package: String) -> String { asset }
+}
+
+private final class FakeMessenger: NSObject, FlutterBinaryMessenger {
+    private(set) var channels: [String] = []
+    func send(onChannel channel: String, message: Data?) {}
+    func send(onChannel channel: String, message: Data?, binaryReply callback: FlutterBinaryReply? = nil) {}
+    func setMessageHandlerOnChannel(_ channel: String,
+                                    binaryMessageHandler handler: FlutterBinaryMessageHandler? = nil) -> FlutterBinaryMessengerConnection {
+        if handler != nil { channels.append(channel) }
+        return 0
+    }
+    func cleanUpConnection(_ connection: FlutterBinaryMessengerConnection) {}
+}
+
+private final class FakeTextures: NSObject, FlutterTextureRegistry {
+    func register(_ texture: FlutterTexture) -> Int64 { 0 }
+    func textureFrameAvailable(_ textureId: Int64) {}
+    func unregisterTexture(_ textureId: Int64) {}
 }

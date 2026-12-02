@@ -7,11 +7,19 @@ import 'dart:developer';
 import 'package:purchasely_flutter/purchasely_flutter.dart';
 
 import 'article_screen.dart';
+import 'custom_screen.dart';
 import 'presentation_screen.dart';
 import 'presentation_demo_screen.dart';
 
 void main() {
   runApp(const MyApp());
+}
+
+/// Entrypoint the SDK starts for each Custom Screen (`setCustomScreenProvider`).
+@pragma('vm:entry-point')
+void purchaselyCustomScreen(List<String> args) {
+  Purchasely.runCustomScreen(args,
+      (context, presentation) => CustomScreen(presentation: presentation));
 }
 
 class MyApp extends StatefulWidget {
@@ -106,6 +114,9 @@ class _MyAppState extends State<MyApp> {
         print('Purchasely SDK not configured');
         return;
       }
+
+      // Renders the Custom Screen steps of flows with `purchaselyCustomScreen`.
+      await Purchasely.setCustomScreenProvider();
 
       Purchasely.allowDeeplink(true);
       Purchasely.setLogLevel(PLYLogLevel.debug);
@@ -330,6 +341,13 @@ class _MyAppState extends State<MyApp> {
         'Dynamic offerings after clear: ${offeringsEmpty.map((o) => o.toString()).toList()}');
   }
 
+  Future<void> displayCustomScreenFlow() async {
+    // Placement `byos` opens a flow whose second step is a Custom Screen.
+    final outcome =
+        await PLYPresentationBuilder.placement('byos').build().display();
+    print('[CustomScreen] flow dismissed: ${outcome.closeReason}');
+  }
+
   Future<void> displayPresentation() async {
     try {
       final presentation =
@@ -485,6 +503,13 @@ class _MyAppState extends State<MyApp> {
                 displayPresentation();
               },
               child: const Text('Display presentation'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.only(left: 20.0, right: 30.0),
+              ),
+              onPressed: displayCustomScreenFlow,
+              child: const Text('Display Custom Screen flow'),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(

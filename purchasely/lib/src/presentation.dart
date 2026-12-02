@@ -6,6 +6,10 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
+import 'custom_screen.dart' show customScreenChannel;
+
 import 'presentation_outcome.dart';
 import 'transition.dart';
 
@@ -48,6 +52,18 @@ class PLYPresentationPlan {
         'basePlanId': basePlanId,
         'offerId': offerId,
       };
+}
+
+/// A named exit path of a Custom Screen, as set in the Purchasely Console.
+class PLYConnection {
+  final String? id;
+
+  const PLYConnection({this.id});
+
+  factory PLYConnection.fromMap(Map<dynamic, dynamic> map) =>
+      PLYConnection(id: map['id'] as String?);
+
+  Map<String, Object?> toMap() => {'id': id};
 }
 
 /// Indirection used by [PLYPresentation.display] / [close] / [back] so the
@@ -109,6 +125,13 @@ class PLYPresentation {
   final List<PLYPresentationPlan> plans;
   final Map<String, dynamic> metadata;
 
+  /// Exit paths of a Custom Screen. Run one with [executeConnection].
+  final List<PLYConnection> connections;
+
+  /// Set only on the presentation a Custom Screen receives. It routes
+  /// [executeConnection], [back] and [close] to that screen.
+  final String? customScreenId;
+
   /// Optional pre-loaded handler — fires once when the presentation has been
   /// shown for the first time (or with an error if display failed).
   void Function(PLYPresentation? presentation, PLYPresentationError? error)?
@@ -138,6 +161,8 @@ class PLYPresentation {
     this.type = PLYPresentationType.normal,
     this.plans = const [],
     this.metadata = const {},
+    this.connections = const [],
+    this.customScreenId,
     this.onPresented,
     this.onCloseRequested,
     this.onDismissed,
@@ -182,6 +207,12 @@ class PLYPresentation {
       type: _typeFromInt(typeIndex),
       plans: plansList,
       metadata: metadata,
+      connections: (map['connections'] as List?)
+              ?.whereType<Map>()
+              .map(PLYConnection.fromMap)
+              .toList() ??
+          const <PLYConnection>[],
+      customScreenId: map['customScreenId'] as String?,
     );
   }
 
@@ -215,6 +246,8 @@ class PLYPresentation {
         'type': type.index,
         'plans': plans.map((p) => p.toMap()).toList(),
         'metadata': metadata,
+        'connections': connections.map((c) => c.toMap()).toList(),
+        if (customScreenId != null) 'customScreenId': customScreenId,
       };
 
   /// Re-display the presentation (matches `display()` on the native SDKs).
@@ -224,11 +257,34 @@ class PLYPresentation {
       PLYPresentationActions.instance.display(this, transition);
 
   /// Close the presentation programmatically (matches `close()` on Android).
-  Future<void> close() => PLYPresentationActions.instance.close(this);
+  /// On a Custom Screen, closes its flow.
+  Future<void> close() => customScreenId == null
+      ? PLYPresentationActions.instance.close(this)
+      : _customScreenCall('close');
 
   /// Navigate to the previous flow step or dismiss the current one
   /// (matches `back()` on Android).
-  Future<void> back() => PLYPresentationActions.instance.back(this);
+  Future<void> back() => customScreenId == null
+      ? PLYPresentationActions.instance.back(this)
+      : _customScreenCall('back');
+
+  /// Runs the connection [connectionId] of a Custom Screen, or its default
+  /// connection when [connectionId] is null. Only the presentation a Custom
+  /// Screen receives can run a connection.
+  Future<void> executeConnection([String? connectionId]) =>
+      _customScreenCall('executeConnection', connectionId);
+
+  Future<void> _customScreenCall(String method, [String? connectionId]) async {
+    if (customScreenId == null) {
+      debugPrint(
+          '[Purchasely] $method ignored: not a Custom Screen presentation');
+      return;
+    }
+    await customScreenChannel.invokeMethod<void>(method, {
+      'customScreenId': customScreenId,
+      'connectionId': connectionId,
+    });
+  }
 
   /// Tells Purchasely the app reached the moment it would have shown this
   /// presentation: sends `EXPERIMENT_EXPOSED` for the experiment it serves, at

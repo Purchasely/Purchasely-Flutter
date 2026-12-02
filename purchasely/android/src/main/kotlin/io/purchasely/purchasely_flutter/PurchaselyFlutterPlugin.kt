@@ -94,7 +94,13 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
         set(value) { activePresentationSink = value }
 
     override fun onDetachedFromEngine(@NonNull binding: FlutterPlugin.FlutterPluginBinding) {
+        customScreenChannel?.let {
+            it.setMethodCallHandler(null)
+            customScreenChannel = null
+            return
+        }
         channel.setMethodCallHandler(null)
+        if (appPlugin === this) appPlugin = null
         // The native redemption listener is registered on the SDK builder at start() and
         // has no unregister, so it outlives the engine. Clearing the sink here is what
         // stops it posting onto a dead engine: a cached handle that a second teardown path
@@ -118,9 +124,19 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
         job.cancel()
     }
 
+    /** Set when this instance is attached to a Custom Screen engine: it only forwards. */
+    private var customScreenChannel: MethodChannel? = null
+
     override fun onAttachedToEngine(@NonNull flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
+        if (attachingCustomScreenEngine) {
+            // A Custom Screen engine: the statics (channel, sinks) stay on the app's engine.
+            customScreenChannel = MethodChannel(flutterPluginBinding.binaryMessenger, "purchasely")
+                .also { it.setMethodCallHandler(::forwardCustomScreenSdkCall) }
+            return
+        }
         channel = MethodChannel(flutterPluginBinding.binaryMessenger, "purchasely")
         channel.setMethodCallHandler(this)
+        appPlugin = this
         context = flutterPluginBinding.applicationContext
 
         eventChannel = EventChannel(flutterPluginBinding.binaryMessenger, "purchasely-events")
@@ -303,6 +319,11 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
             }
             "clientPresentationClosed" -> {
                 clientPresentationClosed(args?.get("presentation") as? Map<*, *>)
+                result.safeSuccess(true)
+            }
+            "setCustomScreenProvider" -> setCustomScreenProvider(args, result)
+            "removeCustomScreenProvider" -> {
+                Purchasely.setCustomScreenProvider(null)
                 result.safeSuccess(true)
             }
 
@@ -1599,6 +1620,25 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
     private val job = SupervisorJob()
     override val coroutineContext = job + Dispatchers.Main
 
+    private fun setCustomScreenProvider(args: Map<String, Any?>?, result: Result) {
+        val entrypoint = args?.get("entrypoint") as? String
+        if (entrypoint.isNullOrBlank()) {
+            result.safeError("ARG_INVALID", "setCustomScreenProvider: entrypoint cannot be blank", null)
+            return
+        }
+        val libraryUri = args["libraryUri"] as? String
+        Purchasely.setCustomScreenProvider(object : PLYCustomScreenProvider {
+            override fun onCustomScreenRequested(presentation: PLYPresentationBase.Loaded): PLYCustomScreen {
+                val customScreenId = "ply_cs_${UUID.randomUUID()}"
+                customScreenPresentations[customScreenId] = presentation
+                return PLYCustomScreen.Fragment(
+                    PurchaselyCustomScreenFragment.newInstance(customScreenId, entrypoint, libraryUri)
+                )
+            }
+        })
+        result.safeSuccess(true)
+    }
+
     private fun Result.safeSuccess(map: Map<String, Any?>) {
         try {
             this.success(map)
@@ -1662,6 +1702,77 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
                 }
             )
         val loadedPresentations = ConcurrentHashMap<String, PLYPresentationBase.Loaded>()
+
+        const val CUSTOM_SCREEN_CHANNEL = "purchasely-custom-screen"
+
+        /** The plugin of the app's engine. A Custom Screen engine forwards its `purchasely` calls to it. */
+        @Volatile
+        private var appPlugin: PurchaselyFlutterPlugin? = null
+
+        /** True while a Custom Screen engine registers its plugins (main thread, synchronous). */
+        private var attachingCustomScreenEngine = false
+
+        /**
+         * Runs [create], which builds a Custom Screen engine. The engine registers the app's
+         * plugins; this plugin attaches to it as a forwarder only.
+         */
+        fun <T> createCustomScreenEngine(create: () -> T): T {
+            attachingCustomScreenEngine = true
+            try {
+                return create()
+            } finally {
+                attachingCustomScreenEngine = false
+            }
+        }
+
+        /**
+         * Handles a `purchasely` call of a Custom Screen engine with the app's plugin, so a
+         * Custom Screen can call the SDK (`userLogin`, `setUserAttribute`, ...). Event
+         * channels (listeners) stay on the app's engine.
+         */
+        fun forwardCustomScreenSdkCall(call: MethodCall, result: Result) {
+            appPlugin?.onMethodCall(call, result) ?: result.notImplemented()
+        }
+
+        /** Presentations of the Custom Screens on display, by the id their engine runs with. */
+        private val customScreenPresentations = ConcurrentHashMap<String, PLYPresentationBase.Loaded>()
+
+        fun releaseCustomScreen(customScreenId: String) {
+            customScreenPresentations.remove(customScreenId)
+        }
+
+        /** Handles the calls of a Custom Screen engine, on the main thread. */
+        fun handleCustomScreenCall(call: MethodCall, result: Result) {
+            val customScreenId = call.argument<String>("customScreenId")
+            val presentation = customScreenId?.let { customScreenPresentations[it] }
+            if (presentation == null) {
+                Log.w("Purchasely", "[Purchasely] ${call.method} ignored: no Custom Screen $customScreenId")
+                result.success(null)
+                return
+            }
+            when (call.method) {
+                "getPresentation" -> {
+                    result.success(presentationToMap(presentation) + ("customScreenId" to customScreenId))
+                    return
+                }
+                "executeConnection" -> {
+                    val connectionId = call.argument<String>("connectionId")
+                    val connection = connectionId?.let { id -> presentation.connections.firstOrNull { it.id == id } }
+                    if (connectionId != null && connection == null) {
+                        Log.w("Purchasely", "[Purchasely] executeConnection ignored: no connection $connectionId on ${presentation.screenId}")
+                    } else {
+                        presentation.execute(connection)
+                    }
+                }
+                "back" -> presentation.back()
+                "close" -> presentation.close()
+                else -> {
+                    result.notImplemented()
+                    return
+                }
+            }
+            result.success(null)
+        }
         val displayCallbacks = ConcurrentHashMap<String, (PLYPresentationOutcome) -> Unit>()
         private val inlineExposureHandles = LinkedHashMap<String, PLYPresentationBase.Loaded>()
 
@@ -1731,6 +1842,7 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
                 "type" to p.type.ordinal,
                 "height" to p.height,
                 "plans" to p.plans.map { plan -> presentationPlanToMap(plan) },
+                "connections" to p.connections.map { mapOf("id" to it.id) },
             )
         }
 
