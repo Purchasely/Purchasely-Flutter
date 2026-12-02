@@ -35,11 +35,27 @@ void runCustomScreen(List<String> args, PLYCustomScreenBuilder builder) {
   );
 }
 
+/// Reports a presentation that fails to load, so the blank screen has a cause
+/// in the logs.
 Future<PLYPresentation?> _loadPresentation(String? customScreenId) async {
-  if (customScreenId == null) return null;
-  final map = await customScreenChannel.invokeMapMethod<dynamic, dynamic>(
-    'getPresentation',
-    {'customScreenId': customScreenId},
-  );
-  return map == null ? null : PLYPresentation.fromMap(map);
+  try {
+    final map = customScreenId == null
+        ? null
+        : await customScreenChannel.invokeMapMethod<dynamic, dynamic>(
+            'getPresentation',
+            {'customScreenId': customScreenId},
+          );
+    if (map == null) {
+      throw StateError('No presentation for the Custom Screen $customScreenId');
+    }
+    return PLYPresentation.fromMap(map);
+  } catch (error, stack) {
+    FlutterError.reportError(FlutterErrorDetails(
+      exception: error,
+      stack: stack,
+      library: 'purchasely_flutter',
+      context: ErrorDescription('while loading a Custom Screen presentation'),
+    ));
+    return null;
+  }
 }

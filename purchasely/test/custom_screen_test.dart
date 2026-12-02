@@ -105,4 +105,26 @@ void main() {
     expect(calls.single.arguments, {'customScreenId': 'ply_cs_1'});
     expect(find.text('byos 2'), findsOneWidget);
   });
+
+  for (final (name, reply, error) in [
+    (
+      'throws',
+      () => throw PlatformException(code: 'error'),
+      isA<PlatformException>()
+    ),
+    ('is missing', () => null, isA<StateError>()),
+  ]) {
+    testWidgets('runCustomScreen reports a presentation that $name',
+        (tester) async {
+      messenger.setMockMethodCallHandler(customScreen, (_) async => reply());
+      Purchasely.runCustomScreen(
+          ['ply_cs_1'],
+          (context, presentation) =>
+              const Text('screen', textDirection: TextDirection.ltr));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), error);
+      expect(find.text('screen'), findsNothing);
+    });
+  }
 }
