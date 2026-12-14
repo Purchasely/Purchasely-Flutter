@@ -746,6 +746,25 @@ final class InlinePaywallContainmentTests: XCTestCase {
         XCTAssertTrue(SwiftPurchaselyFlutterPlugin.loadedPresentations["req-other"] === other)
         withExtendedLifetime(view) {}
     }
+
+    func testADismissalWithoutCloseRequestStillRemovesThePaywall() {
+        // A screen not in `inline_paywall` mode can be dismissed (nested purchase) with no onCloseRequested.
+        let paywall = PLYPresentationViewController()
+        let inline = CustomScreenFakePresentation()
+        inline.controller = paywall
+        SwiftPurchaselyFlutterPlugin.loadedPresentations["req-inline"] = inline
+        let view = NativeView(frame: .zero, viewIdentifier: 0, arguments: ["requestId": "req-inline"])
+        let root = UIViewController()
+        view.attachController(paywall, to: root)
+
+        inline.onDismissed?(PLYPresentationOutcome())
+
+        let hop = expectation(description: "main-queue hop")
+        DispatchQueue.main.async { hop.fulfill() }
+        wait(for: [hop], timeout: 1)
+        XCTAssertNil(paywall.parent, "A dismissed paywall must not stay on screen")
+        XCTAssertNil(paywall.viewIfLoaded?.superview)
+    }
 }
 
 final class CustomScreenTests: XCTestCase {

@@ -38,8 +38,11 @@ class NativeView: NSObject, FlutterPlatformView {
         // `display()` future) fire for the inline path too.
         if let requestId = _requestId,
            let presentation = SwiftPurchaselyFlutterPlugin.loadedPresentations[requestId] {
-            presentation.onDismissed = { [weak self] outcome in
+            presentation.onDismissed = { [weak self, weak controller = _controller] outcome in
                 self?.emitDismissed(requestId: requestId, outcome: outcome)
+                // A dismissal can come without onCloseRequested (a nested purchase on a screen
+                // not in `inline_paywall` mode): remove the paywall too. No-op once removed.
+                DispatchQueue.main.async { self?.closeRequested(for: controller) }
             }
         }
 
