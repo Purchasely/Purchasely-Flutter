@@ -680,10 +680,13 @@ public class SwiftPurchaselyFlutterPlugin: NSObject, FlutterPlugin {
 
     private func closePresentation(_ args: [String: Any]?, result: @escaping FlutterResult) {
         let requestId = args?["requestId"] as? String
-        if let id = requestId, let presentation = SwiftPurchaselyFlutterPlugin.loadedPresentations[id] {
-            presentation.close()
+        if let id = requestId {
+            // No handle means already dismissed (`onDismissed` drops it): close nothing.
+            // Closing every handle here closed an inline paywall when Dart sent `close()`
+            // from `onCloseRequested` of a full-screen paywall the SDK had just dismissed.
+            SwiftPurchaselyFlutterPlugin.loadedPresentations[id]?.close()
         } else {
-            // No per-request handle — fall back to closing every loaded
+            // No requestId at all — fall back to closing every loaded
             // presentation (best-effort; the iOS SDK doesn't expose a global
             // "closeAll").
             SwiftPurchaselyFlutterPlugin.loadedPresentations.values.forEach { $0.close() }

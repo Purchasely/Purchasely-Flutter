@@ -19,6 +19,18 @@
   engine runs them. The `Purchasely` listeners stay on the app's engine.
   On Android, a plugin that needs an Activity fails in a Custom Screen.
 
+### Fixed
+
+- iOS: an inline paywall (`PLYPresentationView`) created while another window
+  is key, such as a full-screen paywall that is closing, no longer crashes
+  with `UIViewControllerHierarchyInconsistency`. The paywall now attaches to
+  the view controller that hosts the view, when the view enters a window.
+- iOS: `close()` of a presentation that is already dismissed no longer closes
+  the other loaded presentations, such as an inline paywall on screen.
+- iOS: an inline paywall no longer closes when another presentation sends
+  `PRESENTATION_CLOSED` (a full-screen paywall, or a screen opened from the
+  inline paywall). It closes only on its own dismissal.
+
 ## 6.3.0
 
 Native SDKs: iOS `Purchasely 6.3.0`, Android `io.purchasely:core 6.3.0`.
