@@ -21,15 +21,15 @@
 
 ### Fixed
 
-- iOS: an inline paywall (`PLYPresentationView`) created while another window
-  is key, such as a full-screen paywall that is closing, no longer crashes
-  with `UIViewControllerHierarchyInconsistency`. The paywall now attaches to
-  the view controller that hosts the view, when the view enters a window.
-- iOS: `close()` of a presentation that is already dismissed no longer closes
-  the other loaded presentations, such as an inline paywall on screen.
-- iOS: an inline paywall no longer closes when another presentation sends
-  `PRESENTATION_CLOSED` (a full-screen paywall, or a screen opened from the
-  inline paywall). It closes only on its own dismissal.
+- iOS: an inline paywall (`PLYPresentationView`) no longer crashes with
+  `UIViewControllerHierarchyInconsistency` when another window is key, such as
+  a closing full-screen paywall. The paywall now attaches to the view
+  controller that hosts the view, when the view enters a window.
+- iOS: `close()` of a dismissed presentation no longer closes the other loaded
+  presentations. Before, it could close an inline paywall on screen.
+- iOS: an inline paywall no longer closes on the `PRESENTATION_CLOSED` event
+  of another presentation. Examples: a full-screen paywall, or a screen opened
+  from the inline paywall. It closes only on its own dismissal.
 
 ## 6.3.0
 
