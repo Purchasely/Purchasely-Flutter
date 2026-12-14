@@ -1,13 +1,13 @@
 // E2E (Android + iOS): the global Purchasely event stream keeps flowing while an
 // inline PLYPresentationView is mounted (regression guard for FLT-W-12).
 //
-// The inline view registers itself for SDK `.presentationClosed` events. If it
-// does so by taking over the single global `setEventCallback` slot (the pre-fix
+// The iOS inline view once registered itself for SDK `.presentationClosed`
+// events (it registers for no SDK event now). If it did so by taking over the single global `setEventCallback` slot (the pre-fix
 // iOS behaviour), it CLOBBERS the callback `SwiftEventHandler` uses to forward
 // EVERY event to Dart — so a `listenToEvents` listener registered *before* the
 // view mounts silently stops receiving events (purchases, plan selections,
 // presentation analytics…) for the whole lifetime of the inline view. The fix
-// routes the inline view through the independent `PLYEventDelegate` slot, which
+// routed the inline view through the independent `PLYEventDelegate` slot, which
 // does not conflict with the callback slot.
 //
 // This test registers a global listener, mounts the inline view, and asserts a

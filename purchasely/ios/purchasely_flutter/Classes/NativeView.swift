@@ -22,9 +22,10 @@ class NativeView: NSObject, FlutterPlatformView {
         super.init()
 
         // No `.presentationClosed` event delegate: that event is global (a full-screen
-        // paywall or a screen opened from this one sends it too). iOS SDK 6.3 sends this
-        // presentation's own `onDismissed` on each inline close path, once the controller
-        // leaves its parent (see `removeOnCloseRequest`).
+        // paywall or a screen opened from this one sends it too). For a screen in
+        // `inline_paywall` display mode, iOS SDK 6.3 sends this presentation's own
+        // `onDismissed` on its close paths, once the controller leaves its parent
+        // (see `removeOnCloseRequest`).
 
         // The inline native view is built from a Presentation that was already
         // loaded (via `preload`) and is keyed by the Dart requestId.
