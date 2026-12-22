@@ -8,9 +8,9 @@ class NativeView: NSObject, FlutterPlatformView {
     private var _containerView: NativeContainerView
     private var _controller: UIViewController?
     private let _requestId: String?
-    // Guards against double-emitting onDismissed (the loaded presentation's
-    // onDismissed callback and the `.presentationClosed` event can both fire).
+    // Guards against double-emitting onDismissed: a re-attached controller can deliver again.
     private var _didEmitDismissed = false
+    private var _didEmitPresented = false
 
     init(
         frame: CGRect,
@@ -21,17 +21,11 @@ class NativeView: NSObject, FlutterPlatformView {
         _requestId = (args as? [String: Any])?["requestId"] as? String
         super.init()
 
-        // Fallback: if the loaded presentation's `onDismissed` callback (set
-        // below) doesn't fire for the embedded controller, synthesise the
-        // dismissal from the `.presentationClosed` SDK event instead. Uses the
-        // ObjC delegate API (`setEventDelegate`/`PLYEventDelegate`), which is a
-        // separate slot from the closure-based `setEventCallback` that
-        // `SwiftEventHandler` uses to forward EVERY Purchasely event to Dart.
-        // Registering a callback here would clobber that single global closure
-        // slot and silently stop all events flowing to Dart for the view's
-        // lifetime (FLT-W-12); the delegate slot doesn't conflict and is
-        // released via `removeEventDelegate()` on `deinit`.
-        Purchasely.setEventDelegate(self)
+        // No `.presentationClosed` event delegate: that event is global (a full-screen
+        // paywall or a screen opened from this one sends it too). For a screen in
+        // `inline_paywall` display mode, iOS SDK 6.3 sends this presentation's own
+        // `onDismissed` on its close paths, once the controller leaves its parent
+        // (see `removeOnCloseRequest`).
 
         // The inline native view is built from a Presentation that was already
         // loaded (via `preload`) and is keyed by the Dart requestId.
@@ -44,31 +38,24 @@ class NativeView: NSObject, FlutterPlatformView {
         // `display()` future) fire for the inline path too.
         if let requestId = _requestId,
            let presentation = SwiftPurchaselyFlutterPlugin.loadedPresentations[requestId] {
-            presentation.onDismissed = { [weak self] outcome in
+            presentation.onDismissed = { [weak self, weak controller = _controller] outcome in
                 self?.emitDismissed(requestId: requestId, outcome: outcome)
+                // A dismissal can come without onCloseRequested (a nested purchase on a screen
+                // not in `inline_paywall` mode): remove the paywall too. No-op once removed.
+                DispatchQueue.main.async { self?.closeRequested(for: controller) }
             }
         }
 
         if let controller = _controller {
-            attachController(controller, to: NativeView.findRootViewController())
+            // UIKit requires the parent to be the view controller that hosts the container,
+            // known only once Flutter puts the container in a window.
+            _containerView.onMovedToWindow = { [weak self, weak controller] in
+                self?.attachToHost(controller)
+            }
 
             if let requestId = _requestId,
                let presentation = SwiftPurchaselyFlutterPlugin.loadedPresentations[requestId] {
                 removeOnCloseRequest(presentation, controller: controller)
-            }
-
-            // The native SDK fires no `onPresented` for an embedded controller —
-            // synthesise it once the view is mounted so the Dart-side
-            // request/presentation `onPresented` callback fires for the inline
-            // path too (parity with the full-screen path).
-            if let requestId = _requestId,
-               let presentation = SwiftPurchaselyFlutterPlugin.loadedPresentations[requestId] {
-                SwiftPurchaselyFlutterPlugin.emitPresentationEvent([
-                    "event": "onPresented",
-                    "requestId": requestId,
-                    "presentation": SwiftPurchaselyFlutterPlugin.presentationMap(
-                        presentation, requestId: requestId),
-                ])
             }
         }
 
@@ -108,15 +95,45 @@ class NativeView: NSObject, FlutterPlatformView {
         return _containerView
     }
 
-    /// Locates the host view controller, preferring the active scene's key window
-    /// (iOS 13+ multi-scene apps) and falling back to the app delegate's window.
-    private static func findRootViewController() -> UIViewController? {
-        if let windowScene = UIApplication.shared.connectedScenes
-            .first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene,
-           let rootVC = windowScene.windows.first(where: { $0.isKeyWindow })?.rootViewController {
-            return rootVC
+    /// Shows `controller` once the container is in a window, as a child of the view
+    /// controller that hosts the container. The key window's root is not that host
+    /// while another window is key (a closing full-screen paywall): UIKit then raised
+    /// `UIViewControllerHierarchyInconsistency` when Flutter inserted the container.
+    func attachToHost(_ controller: UIViewController?) {
+        guard let controller = controller, _controller === controller else { return }
+        let host = NativeView.hostViewController(of: _containerView)
+        if controller.parent !== host || controller.viewIfLoaded?.superview !== _containerView {
+            if controller.parent != nil, controller.parent !== host {
+                controller.willMove(toParent: nil)
+                controller.removeFromParent()
+            }
+            attachController(controller, to: host)
         }
-        return UIApplication.shared.delegate?.window??.rootViewController
+        emitPresentedOnce()
+    }
+
+    /// The nearest view controller up the responder chain: the parent UIKit checks.
+    private static func hostViewController(of view: UIView) -> UIViewController? {
+        var responder = view.next
+        while let current = responder {
+            if let controller = current as? UIViewController { return controller }
+            responder = current.next
+        }
+        return nil
+    }
+
+    /// Synthesises `onPresented` once, when the view is first mounted in a window, so the
+    /// Dart `onPresented` callback fires for the inline path too (parity with full-screen).
+    private func emitPresentedOnce() {
+        guard !_didEmitPresented, let requestId = _requestId,
+              let presentation = SwiftPurchaselyFlutterPlugin.loadedPresentations[requestId] else { return }
+        _didEmitPresented = true
+        SwiftPurchaselyFlutterPlugin.emitPresentationEvent([
+            "event": "onPresented",
+            "requestId": requestId,
+            "presentation": SwiftPurchaselyFlutterPlugin.presentationMap(
+                presentation, requestId: requestId),
+        ])
     }
 
     /// Emits the `onDismissed` envelope once, mirroring the full-screen path.
@@ -143,9 +160,10 @@ class NativeView: NSObject, FlutterPlatformView {
         let childView = controller.view!
         childView.frame = _containerView.bounds
         childView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        // addChild before addSubview: UIKit checks the parent when the view enters the window.
+        parent?.addChild(controller)
         _containerView.addSubview(childView)
         if let parent = parent {
-            parent.addChild(controller)
             controller.didMove(toParent: parent)
         }
     }
@@ -166,7 +184,7 @@ class NativeView: NSObject, FlutterPlatformView {
     }
 
     /// Removes the paywall only if it is still the one this view shows.
-    /// shortcut: without a root view controller there is no containment, so the SDK keeps the outcome; such hosts are not supported for inline close.
+    /// shortcut: without a host view controller there is no containment, so the SDK keeps the outcome; such hosts are not supported for inline close.
     func closeRequested(for controller: UIViewController?) {
         guard let controller = controller, _controller === controller else { return }
         cleanupController()
@@ -184,40 +202,23 @@ class NativeView: NSObject, FlutterPlatformView {
         _controller = nil
     }
 
-    /// Fallback handler for the `.presentationClosed` SDK event — see the
-    /// `setEventDelegate` registration in `init`. Idempotent via
-    /// `_didEmitDismissed`.
-    private func handlePresentationClosed() {
-        DispatchQueue.main.async { [weak self] in
-            guard let self = self else { return }
-            if let requestId = self._requestId, !self._didEmitDismissed {
-                self.emitDismissed(requestId: requestId, outcome: PLYPresentationOutcome())
-            }
-            self.cleanupController()
-        }
-    }
-
     deinit {
         NotificationCenter.default.removeObserver(self)
         UIDevice.current.endGeneratingDeviceOrientationNotifications()
-        // Clean unregistration (FLT-W-12): release the event delegate so the
-        // SDK stops holding this soon-to-be-deallocated view. This does NOT
-        // touch `SwiftEventHandler`'s independent `setEventCallback` stream, so
-        // event forwarding to Dart keeps working after the inline view is gone.
-        Purchasely.removeEventDelegate()
         cleanupController()
-    }
-}
-
-extension NativeView: PLYEventDelegate {
-    func eventTriggered(_ event: PLYEvent, properties: [String: Any]?) {
-        guard event == .presentationClosed else { return }
-        handlePresentationClosed()
     }
 }
 
 /// Container view that forces child layout on bounds changes (e.g. rotation).
 private class NativeContainerView: UIView {
+    /// Called each time the view enters a window.
+    var onMovedToWindow: (() -> Void)?
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { onMovedToWindow?() }
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         for child in subviews {

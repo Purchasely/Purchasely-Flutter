@@ -596,31 +596,6 @@ class SwiftPurchaselyFlutterPluginTests: XCTestCase {
         XCTAssertNotNil(PLYTransition.popin(width: nil, height: .percentage(0.5), dismissible: true))
     }
 
-    // MARK: - Inline view event delegation (FLT-W-12)
-
-    func testInlineNativeViewIsAnEventDelegate() {
-        // Regression guard for FLT-W-12: the inline `NativeView` must receive SDK
-        // events through the `PLYEventDelegate` slot, which is independent of the
-        // closure-based `setEventCallback` slot `SwiftEventHandler` uses to
-        // forward every event to Dart. A regression back to `setEventCallback`
-        // in the inline view would clobber that single global slot and silently
-        // stop the Dart event stream. This assignment compiles only while the
-        // conformance holds.
-        let _: PLYEventDelegate.Type = NativeView.self
-    }
-
-    func testEventDelegateRegisterAndUnregisterApiExists() {
-        // Compile-only guard (defined, never executed — no global SDK state is
-        // mutated): the delegate register/unregister API the inline `NativeView`
-        // relies on in `init`/`deinit` must exist with these signatures. Mirrors
-        // the exact production calls.
-        func compileOnly(_ delegate: PLYEventDelegate) {
-            Purchasely.setEventDelegate(delegate)
-            Purchasely.removeEventDelegate()
-        }
-        XCTAssertNotNil(compileOnly)
-    }
-
     // MARK: - contentId registry lifecycle (FLT-W-06)
 
     func testRequestContentIdsRegistryIsClearable() {
@@ -686,6 +661,112 @@ class NativeViewCloseRequestTests: XCTestCase {
 
 }
 
+// The inline paywall must survive other presentations closing, and attach to the view
+// controller that hosts its container whatever the key window is.
+final class InlinePaywallContainmentTests: XCTestCase {
+
+    override func tearDown() {
+        SwiftPurchaselyFlutterPlugin.loadedPresentations.removeAll()
+        super.tearDown()
+    }
+
+    func testTheInlineControllerIsParentedToTheHostOfItsContainerWhileAnotherWindowIsKey() {
+        let paywall = PLYPresentationViewController()
+        let presentation = CustomScreenFakePresentation()
+        presentation.controller = paywall
+        SwiftPurchaselyFlutterPlugin.loadedPresentations["req-inline"] = presentation
+
+        // The app window: its root is not the host, as in an app that embeds FlutterViewController.
+        let appWindow = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
+        let root = UIViewController()
+        let host = UIViewController()
+        appWindow.rootViewController = root
+        root.addChild(host)
+        root.view.addSubview(host.view)
+        host.didMove(toParent: root)
+        appWindow.isHidden = false
+        // Another window is key, as the SDK's paywall window is while it fades out.
+        let paywallWindow = UIWindow(frame: appWindow.frame)
+        paywallWindow.rootViewController = UIViewController()
+        paywallWindow.makeKeyAndVisible()
+
+        let view = NativeView(frame: .zero, viewIdentifier: 0, arguments: ["requestId": "req-inline"])
+        XCTAssertNil(paywall.parent, "No parent before the container is in a window")
+
+        host.view.addSubview(view.view())
+        XCTAssertNotNil(view.view().window, "Precondition: the container is in a window")
+        XCTAssertTrue(paywall.parent === host, "UIKit expects the nearest view controller above the container")
+        XCTAssertTrue(paywall.view.superview === view.view())
+
+        view.view().removeFromSuperview()
+        host.view.addSubview(view.view())
+        XCTAssertEqual(host.children.filter { $0 === paywall }.count, 1, "A new window entry attaches once")
+        withExtendedLifetime([appWindow, paywallWindow]) {}
+    }
+
+    func testCloseOfAnAlreadyDismissedRequestClosesNoOtherPresentation() {
+        let registrar = FakeRegistrar()
+        SwiftPurchaselyFlutterPlugin.register(with: registrar)
+        let plugin = SwiftPurchaselyFlutterPlugin.shared!
+        let inline = CustomScreenFakePresentation()
+        SwiftPurchaselyFlutterPlugin.loadedPresentations["req-inline"] = inline
+        func close(_ args: [String: Any]) -> Any? {
+            var answer: Any?
+            plugin.handle(FlutterMethodCall(methodName: "close", arguments: args)) { answer = $0 }
+            return answer
+        }
+
+        XCTAssertEqual(close(["requestId": "req-dismissed"]) as? Bool, true)
+        XCTAssertEqual(inline.calls, [], "A dismissed full-screen request must not close the inline paywall")
+
+        XCTAssertEqual(close(["requestId": "req-inline"]) as? Bool, true)
+        XCTAssertEqual(inline.calls, ["close"])
+
+        XCTAssertEqual(close([:]) as? Bool, true)
+        XCTAssertEqual(inline.calls, ["close", "close"], "Without a requestId, every loaded presentation closes")
+        withExtendedLifetime(registrar) {}
+    }
+
+    func testTheInlineViewDoesNotTakeTheGlobalEventDelegate() {
+        // `.presentationClosed` is global: a full-screen paywall closing sent it and dismissed this view.
+        let view = NativeView(frame: .zero, viewIdentifier: 0, arguments: nil)
+        XCTAssertFalse((view as AnyObject) is PLYEventDelegate)
+    }
+
+    func testOnlyTheInlinePresentationsOwnDismissalDropsItsHandle() {
+        let inline = CustomScreenFakePresentation()
+        let other = CustomScreenFakePresentation()
+        SwiftPurchaselyFlutterPlugin.loadedPresentations["req-inline"] = inline
+        SwiftPurchaselyFlutterPlugin.loadedPresentations["req-other"] = other
+        let view = NativeView(frame: .zero, viewIdentifier: 0, arguments: ["requestId": "req-inline"])
+
+        inline.onDismissed?(PLYPresentationOutcome())
+
+        XCTAssertNil(SwiftPurchaselyFlutterPlugin.loadedPresentations["req-inline"])
+        XCTAssertTrue(SwiftPurchaselyFlutterPlugin.loadedPresentations["req-other"] === other)
+        withExtendedLifetime(view) {}
+    }
+
+    func testADismissalWithoutCloseRequestStillRemovesThePaywall() {
+        // A screen not in `inline_paywall` mode can be dismissed (nested purchase) with no onCloseRequested.
+        let paywall = PLYPresentationViewController()
+        let inline = CustomScreenFakePresentation()
+        inline.controller = paywall
+        SwiftPurchaselyFlutterPlugin.loadedPresentations["req-inline"] = inline
+        let view = NativeView(frame: .zero, viewIdentifier: 0, arguments: ["requestId": "req-inline"])
+        let root = UIViewController()
+        view.attachController(paywall, to: root)
+
+        inline.onDismissed?(PLYPresentationOutcome())
+
+        let hop = expectation(description: "main-queue hop")
+        DispatchQueue.main.async { hop.fulfill() }
+        wait(for: [hop], timeout: 1)
+        XCTAssertNil(paywall.parent, "A dismissed paywall must not stay on screen")
+        XCTAssertNil(paywall.viewIfLoaded?.superview)
+    }
+}
+
 final class CustomScreenTests: XCTestCase {
     func testCustomScreenCallsReachTheirPresentation() {
         let presentation = CustomScreenFakePresentation()
@@ -729,7 +810,7 @@ private final class CustomScreenFakePresentation: NSObject, PLYPresentation {
     var campaignId: String?
     var flowId: String?
     var type: PLYPresentationType = .client
-    var controller: PLYPresentationViewController? { nil }
+    var controller: PLYPresentationViewController?
     var plans: [PLYPresentationPlan] = []
     var metadata: PLYPresentationMetadata? { nil }
     var backgroundColor: UIColor? { nil }
