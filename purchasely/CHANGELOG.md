@@ -11,7 +11,9 @@ Full changelog available at https://docs.purchasely.com/changelog.
   (MOB-975). `onFormSubmitted(formId, values, presentation)` gives every answer
   of a form in one call when the user submits it. A switch gives a `bool`, a
   question with several answers a `List<String>`, any other answer a `String`.
-  An empty field has no entry.
+  A field that is empty or hidden has no entry. A quiz that the user validates
+  also calls the listener.
+- Added `PLYEventProperties.component_name`, set on `OPTIONS_VALIDATED`.
 - Added `androidGestureRecognizers` to `PLYPresentationView` (MOB-830). On
   Android, an inline paywall claims every gesture that starts on it, so a
   parent scroll view does not scroll from there. Pass a tap and a horizontal
@@ -39,6 +41,11 @@ Full changelog available at https://docs.purchasely.com/changelog.
   user out. The native SDKs send `USER_LOGGED_OUT`, then `USER_LOGGED_IN`, and
   clear the user attributes of the first user. Set the attributes of the new
   user after `userLogin()`.
+- The built-in attribute `ply_campaigns` replaces `ply_experiments`,
+  `ply_number_of_campaigns_displayed`, `ply_campaigns_first_displayed_at`,
+  `ply_campaigns_last_displayed_at` and
+  `ply_campaigns_last_display_session_number`. `getBuiltInAttributes()` and
+  `getBuiltInAttribute()` no longer return them.
 - The native SDKs no longer save the answers given in a screen as user
   attributes when the user refuses the `personalization` purpose.
 - iOS: closing a flow sends one `PRESENTATION_CLOSED`, not one for each step.
@@ -56,6 +63,9 @@ Full changelog available at https://docs.purchasely.com/changelog.
 - iOS: an inline paywall no longer closes on the `PRESENTATION_CLOSED` event
   of another presentation. Examples: a full-screen paywall, or a screen opened
   from the inline paywall. It closes only on its own dismissal.
+- Android: `getBuiltInAttributes()` and `getBuiltInAttribute()` no longer fail
+  when an attribute contains JSON values, for example the subscriptions of the
+  user.
 
 ## 6.3.0
 

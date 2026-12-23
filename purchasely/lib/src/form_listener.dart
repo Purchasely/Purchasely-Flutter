@@ -13,7 +13,7 @@ import 'presentation.dart';
 /// Receives the values of a form when the user submits it.
 abstract class FormListener {
   /// Called once for each tap on a "Submit form" button that passes the checks
-  /// of the form.
+  /// of the form, and when the user validates a quiz.
   ///
   /// [formId] is the id of the form, for example `form_1`. Two screens can use
   /// the same id: read [presentation] to know which one sent the form.
@@ -21,7 +21,7 @@ abstract class FormListener {
   /// [values] has one entry for each field with an answer. The key is the name
   /// of the field in the Console. A switch gives a `bool`, a question with
   /// several answers gives a `List<String>`, any other answer gives a `String`.
-  /// An empty field has no entry.
+  /// A field that is empty or hidden has no entry.
   ///
   /// [presentation] describes the screen that sent the form. Do not close the
   /// screen from here: add a close action to the button in the Console.

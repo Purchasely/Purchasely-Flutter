@@ -90,7 +90,7 @@ dependencies:
 > ⚠️ **All Purchasely packages must be at the exact same version.** Mismatched
 > versions will cause runtime errors or unexpected behavior.
 
-> **Native dependency.** This release targets the Purchasely 6.2 native SDKs
+> **Native dependency.** This release targets the Purchasely 6.4 native SDKs
 > (iOS `Purchasely 6.4.0`, Android `io.purchasely:core 6.4.0`), published on the
 > CocoaPods trunk and Maven Central — so the project builds from the public
 > repositories.
@@ -817,8 +817,10 @@ Purchasely.setFormListener(MyFormListener());
 ```
 
 A switch gives a `bool`, a question with several answers gives a
-`List<String>`, and any other answer gives a `String`. An empty field has no
-entry. The listener stays until `Purchasely.clearFormListener()`.
+`List<String>`, and any other answer gives a `String`. A field that is empty or
+hidden has no entry. A quiz that the user validates also calls the listener. The
+next actions of the button, for example close, do not wait for it. The listener
+stays until `Purchasely.clearFormListener()`.
 
 ---
 
