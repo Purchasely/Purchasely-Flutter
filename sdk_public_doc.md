@@ -816,9 +816,10 @@ class MyFormListener implements FormListener {
 Purchasely.setFormListener(MyFormListener());
 ```
 
-A switch gives a `bool`, a question with several answers gives a
-`List<String>`, and any other answer gives a `String`. A field that is empty or
-hidden has no entry. A quiz that the user validates also calls the listener. The
+A text field gives a `String`. A selected option gives its value: a `bool` when
+the value is `true` or `false` (a switch or a radio button), else a `String`. So
+a switch with custom values gives a `String`. A question with several answers
+gives a `List<String>`. A field that is empty or hidden has no entry. A quiz that the user validates also calls the listener. The
 next actions of the button, for example close, do not wait for it. The listener
 stays until `Purchasely.clearFormListener()`.
 

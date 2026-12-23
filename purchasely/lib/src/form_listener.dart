@@ -19,9 +19,11 @@ abstract class FormListener {
   /// the same id: read [presentation] to know which one sent the form.
   ///
   /// [values] has one entry for each field with an answer. The key is the name
-  /// of the field in the Console. A switch gives a `bool`, a question with
-  /// several answers gives a `List<String>`, any other answer gives a `String`.
-  /// A field that is empty or hidden has no entry.
+  /// of the field in the Console. A text field gives a `String`. A selected
+  /// option gives its value: a `bool` when the value is `true` or `false` (a
+  /// switch or a radio button), else a `String`. A question with several
+  /// answers gives a `List<String>`. A field that is empty or hidden has no
+  /// entry.
   ///
   /// [presentation] describes the screen that sent the form. Do not close the
   /// screen from here: add a close action to the button in the Console.

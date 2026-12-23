@@ -9,8 +9,10 @@ Full changelog available at https://docs.purchasely.com/changelog.
 - Added `PLYAttribute.pianoVisitorId`, the Piano Analytics visitor ID (MOB-690).
 - Forms: `Purchasely.setFormListener(FormListener)` and `clearFormListener()`
   (MOB-975). `onFormSubmitted(formId, values, presentation)` gives every answer
-  of a form in one call when the user submits it. A switch gives a `bool`, a
-  question with several answers a `List<String>`, any other answer a `String`.
+  of a form in one call when the user submits it. A text field gives a
+  `String`. A selected option gives its value: a `bool` when the value is `true`
+  or `false` (a switch or a radio button), else a `String`. A question with
+  several answers gives a `List<String>`.
   A field that is empty or hidden has no entry. A quiz that the user validates
   also calls the listener.
 - Added `PLYEventProperties.component_name`, set on `OPTIONS_VALIDATED`.

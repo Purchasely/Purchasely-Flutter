@@ -599,6 +599,7 @@ class _FormLogger implements FormListener {
   @override
   void onFormSubmitted(String formId, Map<String, dynamic> values,
       PLYPresentation? presentation) {
-    print('Form $formId of ${presentation?.screenId}: $values');
+    // The values can hold personal data: log the field names only.
+    print('Form $formId of ${presentation?.screenId}: ${values.keys}');
   }
 }
