@@ -1367,6 +1367,7 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
             FlutterPLYAttribute.oneSignalExternalId.ordinal -> Attribute.ONESIGNAL_EXTERNAL_ID
             FlutterPLYAttribute.batchCustomUserId.ordinal -> Attribute.BATCH_CUSTOM_USER_ID
             FlutterPLYAttribute.oneSignalUserId.ordinal -> Attribute.ONESIGNAL_USER_ID
+            FlutterPLYAttribute.pianoVisitorId.ordinal -> Attribute.PIANO_VISITOR_ID
             else -> null
         }
 
@@ -1973,6 +1974,7 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
             oneSignalExternalId,
             batchCustomUserId,
             oneSignalUserId,
+            pianoVisitorId,
         }
     }
 }

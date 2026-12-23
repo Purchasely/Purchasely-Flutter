@@ -1425,6 +1425,8 @@ public class SwiftPurchaselyFlutterPlugin: NSObject, FlutterPlugin {
                 return .batchCustomUserId
             case .oneSignalUserId:
                 return .oneSignalUserId
+            case .pianoVisitorId:
+                return .pianoVisitorId
             }
         }()
 
@@ -2071,4 +2073,5 @@ enum FlutterPLYAttribute: Int {
     case oneSignalExternalId
     case batchCustomUserId
     case oneSignalUserId
+    case pianoVisitorId
 }

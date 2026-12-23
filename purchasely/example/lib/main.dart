@@ -142,8 +142,7 @@ class _MyAppState extends State<MyApp> {
       Purchasely.setAttribute(
           PLYAttribute.iterableUserEmail, "iterableUserEmail");
       Purchasely.setAttribute(PLYAttribute.iterableUserId, "iterableUserId");
-      Purchasely.setAttribute(
-          PLYAttribute.atInternetIdClient, "atInternetIdClient");
+      Purchasely.setAttribute(PLYAttribute.pianoVisitorId, "pianoVisitorId");
       Purchasely.setAttribute(PLYAttribute.mParticleUserId, "mParticleUserId");
       Purchasely.setAttribute(
           PLYAttribute.customerioUserId, "customerioUserId");

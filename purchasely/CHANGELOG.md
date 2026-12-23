@@ -6,6 +6,7 @@ Full changelog available at https://docs.purchasely.com/changelog.
 
 ### Added
 
+- Added `PLYAttribute.pianoVisitorId`, the Piano Analytics visitor ID (MOB-690).
 - Added `androidGestureRecognizers` to `PLYPresentationView` (MOB-830). On
   Android, an inline paywall claims every gesture that starts on it, so a
   parent scroll view does not scroll from there. Pass a tap and a horizontal
@@ -22,6 +23,10 @@ Full changelog available at https://docs.purchasely.com/changelog.
   call the `Purchasely` methods (`userLogin`, ...): the plugin of the app's
   engine runs them. The `Purchasely` listeners stay on the app's engine.
   On Android, a plugin that needs an Activity fails in a Custom Screen.
+
+### Deprecated
+
+- `PLYAttribute.atInternetIdClient`: use `pianoVisitorId`. It still works.
 
 ### Changed
 

@@ -1122,6 +1122,9 @@ enum PLYAttribute {
   sendinblueUserEmail,
   iterableUserEmail,
   iterableUserId,
+
+  /// AT Internet is now Piano Analytics.
+  @Deprecated('Use pianoVisitorId')
   atInternetIdClient,
   mParticleUserId,
   customerioUserId,
@@ -1133,6 +1136,9 @@ enum PLYAttribute {
   oneSignalExternalId,
   batchCustomUserId,
   oneSignalUserId,
+
+  /// The Piano Analytics visitor ID (6.4.0).
+  pianoVisitorId,
 }
 
 enum PLYDataProcessingLegalBasis { essential, optional }
