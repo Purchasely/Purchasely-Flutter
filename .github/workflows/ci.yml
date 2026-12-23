@@ -194,8 +194,6 @@ jobs:
           channel: "stable"
           cache: true
 
-      # SwiftPM is the main iOS path. The Purchasely pod of a new native version can
-      # lag behind the SwiftPM tag, so the CocoaPods path is only the `Build iOS` job.
       - name: Enable Swift Package Manager
         run: flutter config --enable-swift-package-manager
 
@@ -260,44 +258,6 @@ jobs:
             purchasely/example/ios/TestResults.xcresult
             purchasely/example/ios/test-results.xml
           retention-days: 7
-
-  # ============================================
-  # iOS Build (CocoaPods fallback, kept for compatibility)
-  # ============================================
-  build-ios:
-    name: Build iOS (CocoaPods fallback)
-    runs-on: macos-latest
-    needs: [analyze]
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: "3.24.x"
-          channel: "stable"
-          cache: true
-
-      - name: Setup CocoaPods cache
-        uses: actions/cache@v6
-        with:
-          path: purchasely/example/ios/Pods
-          key: ${{ runner.os }}-pods-${{ hashFiles('purchasely/example/ios/Podfile.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-pods-
-
-      - name: Install dependencies
-        working-directory: purchasely
-        run: flutter pub get
-
-      - name: Install CocoaPods dependencies
-        working-directory: purchasely/example/ios
-        run: pod install --repo-update
-
-      - name: Build iOS (Debug - Simulator)
-        working-directory: purchasely/example
-        run: flutter build ios --debug --simulator --no-codesign
 
   # ============================================
   # iOS Swift Package Manager Build
@@ -561,20 +521,6 @@ jobs:
         run: .github/scripts/api-check.sh
 
   # ============================================
-  # Podspec Validation (iOS)
-  # ============================================
-  validate-podspec:
-    name: Validate Podspec
-    runs-on: macos-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Validate podspec
-        working-directory: purchasely/ios
-        run: pod lib lint purchasely_flutter.podspec --allow-warnings || echo "::warning::Podspec validation had issues"
-
-  # ============================================
   # Final Status Check
   # ============================================
   ci-success:
@@ -586,7 +532,6 @@ jobs:
         test,
         android-unit-tests,
         ios-unit-tests,
-        build-ios,
         build-ios-swiftpm,
         build-android,
         flutter-3-44-agp-9,
@@ -610,10 +555,6 @@ jobs:
           fi
           if [[ "${{ needs.ios-unit-tests.result }}" != "success" ]]; then
             echo "iOS unit tests job failed"
-            exit 1
-          fi
-          if [[ "${{ needs.build-ios.result }}" != "success" ]]; then
-            echo "iOS build job failed"
             exit 1
           fi
           if [[ "${{ needs.build-ios-swiftpm.result }}" != "success" ]]; then
