@@ -1012,7 +1012,8 @@ class Purchasely {
     )
       ..redemption = _redemptionFromMap(properties['redemption'])
       ..experiment_id = properties['experiment_id'] as String?
-      ..experiment_variant_id = properties['experiment_variant_id'] as String?;
+      ..experiment_variant_id = properties['experiment_variant_id'] as String?
+      ..component_name = properties['component_name'] as String?;
   }
 
   /// Maps the `redemption` block of a `REDEMPTION_CONSUMED` /
@@ -1381,6 +1382,10 @@ class PLYEventProperties {
 
   /// The arm of [experiment_id] the user got. See [experiment_id].
   String? experiment_variant_id;
+
+  /// The name of the quiz or select. Set on `OPTIONS_VALIDATED`, null
+  /// otherwise. New in 6.4.0. Assigned after construction, like [redemption].
+  String? component_name;
 
   PLYEventProperties(
       this.sdk_version,

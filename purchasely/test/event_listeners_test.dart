@@ -494,6 +494,27 @@ void main() {
     });
   });
 
+  test('decodes OPTIONS_VALIDATED with its component name (6.4.0)', () async {
+    emitOnListen(const EventChannel('purchasely-events'), [
+      {
+        'name': 'OPTIONS_VALIDATED',
+        'properties': {
+          'event_name': 'OPTIONS_VALIDATED',
+          'event_created_at': '2026-12-22T10:00:00Z',
+          'component_name': 'goals',
+        },
+      },
+    ]);
+
+    final received = <PLYEvent>[];
+    Purchasely.listenToEvents(received.add);
+    await pumpEventQueue();
+
+    expect(received.single.properties.component_name, 'goals');
+
+    Purchasely.stopListeningToEvents();
+  });
+
   group('redemption analytics events (6.1.0)', () {
     test('decodes REDEMPTION_CONSUMED with its redemption payload', () async {
       emitOnListen(const EventChannel('purchasely-events'), [
