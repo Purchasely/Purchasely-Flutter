@@ -524,6 +524,40 @@ class SwiftPurchaselyFlutterPluginTests: XCTestCase {
         XCTAssertNotNil(exposed)
     }
 
+    /// The SDK holds the form delegate strongly, so a handler that it still holds stays alive.
+    func testFormHandlerCancelKeepsTheListenerOfAnotherEngine() {
+        weak var first: FormHandler?
+        weak var second: FormHandler?
+        autoreleasepool {
+            let firstHandler = FormHandler()
+            let secondHandler = FormHandler()
+            first = firstHandler
+            second = secondHandler
+            _ = firstHandler.onListen(withArguments: nil, eventSink: { _ in })
+            _ = secondHandler.onListen(withArguments: nil, eventSink: { _ in })
+            _ = firstHandler.onCancel(withArguments: nil)
+        }
+        XCTAssertNil(first)
+        XCTAssertNotNil(second, "the first engine must not clear the listener of the second one")
+
+        autoreleasepool { second?.release() }
+        XCTAssertNil(second)
+    }
+
+    func testDetachFromEngineReleasesTheFormListener() {
+        let registrar = FakeRegistrar()
+        SwiftPurchaselyFlutterPlugin.register(with: registrar)
+        let plugin = SwiftPurchaselyFlutterPlugin.shared!
+        XCTAssertTrue(registrar.published === plugin, "Flutter detaches only a published plugin")
+        _ = plugin.formHandler.onListen(withArguments: nil, eventSink: { _ in })
+        XCTAssertTrue(FormHandler.delegateOwner === plugin.formHandler)
+
+        plugin.detachFromEngine(for: registrar)
+
+        XCTAssertNil(FormHandler.delegateOwner)
+        XCTAssertNil(plugin.formHandler.eventSink)
+    }
+
     func testFormHandlerSendsTheSubmissionWhileDartListens() {
         let handler = FormHandler()
         var events: [[String: Any]] = []
@@ -866,7 +900,8 @@ private final class FakeRegistrar: NSObject, FlutterPluginRegistrar {
     func register(_ factory: FlutterPlatformViewFactory, withId factoryId: String) {}
     func register(_ factory: FlutterPlatformViewFactory, withId factoryId: String,
                   gestureRecognizersBlockingPolicy: FlutterPlatformViewGestureRecognizersBlockingPolicy) {}
-    func publish(_ value: NSObject) {}
+    private(set) var published: NSObject?
+    func publish(_ value: NSObject) { published = value }
     func addMethodCallDelegate(_ delegate: FlutterPlugin, channel: FlutterMethodChannel) {
         delegates.append(delegate)
     }

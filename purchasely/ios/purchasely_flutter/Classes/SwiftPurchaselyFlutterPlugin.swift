@@ -167,9 +167,15 @@ public class SwiftPurchaselyFlutterPlugin: NSObject, FlutterPlugin {
 
         let instance = SwiftPurchaselyFlutterPlugin(with: registrar)
         registrar.addMethodCallDelegate(instance, channel: channel)
+        // Flutter calls detachFromEngine(for:) only on a published plugin.
+        registrar.publish(instance)
 
         let factory = NativeViewFactory(messenger: registrar.messenger())
         registrar.register(factory, withId: "io.purchasely.purchasely_flutter/native_view")
+    }
+
+    public func detachFromEngine(for registrar: FlutterPluginRegistrar) {
+        formHandler.release()
     }
 
     public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -1942,18 +1948,29 @@ class WebRedemptionHandler: NSObject, FlutterStreamHandler, PLYWebRedemptionDele
 /// Bridges `PLYFormDelegate` to the `purchasely-forms` channel while Dart listens.
 class FormHandler: NSObject, FlutterStreamHandler, PLYFormDelegate {
 
+    /// The handler that the SDK holds as form delegate: each Flutter engine has its own
+    /// handler, and the SDK has no getter for its delegate.
+    static weak var delegateOwner: FormHandler?
+
     var eventSink: FlutterEventSink?
 
     func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
         self.eventSink = events
         Purchasely.setFormDelegate(self)
+        Self.delegateOwner = self
         return nil
     }
 
     func onCancel(withArguments arguments: Any?) -> FlutterError? {
-        self.eventSink = nil
-        Purchasely.setFormDelegate(nil)
+        release()
         return nil
+    }
+
+    func release() {
+        eventSink = nil
+        guard Self.delegateOwner === self else { return }
+        Purchasely.setFormDelegate(nil)
+        Self.delegateOwner = nil
     }
 
     /// The SDK calls this on the main thread.
