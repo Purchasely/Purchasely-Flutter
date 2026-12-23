@@ -787,6 +787,21 @@ class PurchaselyFlutterPluginTest {
         verify { mockResult.success(true) }
     }
 
+    // region forms (6.4.0)
+
+    @Test
+    fun `formSubmissionToMap keeps the type of each value and accepts no presentation`() {
+        val values = mapOf("email" to "a@b.c", "newsletter" to true, "goals" to listOf("run", "swim"))
+
+        val map = PurchaselyFlutterPlugin.formSubmissionToMap("form_1", values, null)
+
+        assertEquals("form_1", map["formId"])
+        assertEquals(values, map["values"])
+        assertTrue(map.containsKey("presentation") && map["presentation"] == null)
+    }
+
+    // endregion
+
     // region user subscription status (6.3.0)
 
     @Test

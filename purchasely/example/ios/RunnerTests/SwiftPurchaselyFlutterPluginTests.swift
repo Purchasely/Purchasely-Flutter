@@ -524,6 +524,27 @@ class SwiftPurchaselyFlutterPluginTests: XCTestCase {
         XCTAssertNotNil(exposed)
     }
 
+    func testFormHandlerSendsTheSubmissionWhileDartListens() {
+        let handler = FormHandler()
+        var events: [[String: Any]] = []
+        handler.eventSink = { events.append($0 as? [String: Any] ?? [:]) }
+
+        handler.onFormSubmitted(formId: "form_1",
+                                values: ["email": "a@b.c", "newsletter": true, "goals": ["run", "swim"]],
+                                presentation: nil)
+
+        XCTAssertEqual(events.count, 1)
+        XCTAssertEqual(events.first?["formId"] as? String, "form_1")
+        let values = events.first?["values"] as? [String: Any]
+        XCTAssertEqual(values?["email"] as? String, "a@b.c")
+        XCTAssertEqual(values?["newsletter"] as? Bool, true)
+        XCTAssertEqual(values?["goals"] as? [String], ["run", "swim"])
+
+        handler.eventSink = nil
+        handler.onFormSubmitted(formId: "form_1", values: [:], presentation: nil)
+        XCTAssertEqual(events.count, 1)
+    }
+
     func testUserSubscriptionStatusBody() {
         let sub: [String: Any] = ["purchaseToken": "t"]
         let purchased = UserSubscriptionStatusHandler.body(isActive: true, reason: .purchased, subscription: sub)

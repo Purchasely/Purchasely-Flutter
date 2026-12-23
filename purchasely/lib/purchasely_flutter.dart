@@ -9,6 +9,7 @@ import 'src/custom_screen.dart' as custom_screen
 import 'src/action_interceptor.dart'
     show PLYPresentationActionKind, PLYActionInterceptorHandler;
 import 'src/bridge.dart' show PurchaselyBridge;
+import 'src/form_listener.dart' as form_listener;
 import 'src/ply_models.dart';
 import 'src/ply_transformers.dart';
 import 'src/presentation.dart' show PLYPresentation, PLYPresentationType;
@@ -37,6 +38,7 @@ import 'src/web_redemption.dart' as web_redemption
 // ActionInterceptor…).
 export 'src/action_interceptor.dart';
 export 'src/custom_screen.dart' show PLYCustomScreenBuilder;
+export 'src/form_listener.dart' show FormListener;
 export 'src/ply_models.dart';
 export 'src/presentation.dart';
 export 'src/presentation_builder.dart';
@@ -227,6 +229,15 @@ class Purchasely {
       }
     });
   }
+
+  /// Sets the listener that receives the values of a form when the user submits
+  /// it, replacing any listener already set (6.4.0). It stays until
+  /// [clearFormListener].
+  static void setFormListener(form_listener.FormListener listener) =>
+      form_listener.setFormListener(listener);
+
+  /// Removes the listener set with [setFormListener].
+  static void clearFormListener() => form_listener.clearFormListener();
 
   /// Maps the source string to the enum
   static PLYUserAttributeSource _mapSource(int source) {

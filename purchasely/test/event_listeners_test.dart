@@ -173,6 +173,91 @@ void main() {
     });
   });
 
+  group('setFormListener (6.4.0)', () {
+    const channel = EventChannel('purchasely-forms');
+    final submission = {
+      'formId': 'form_1',
+      'values': <Object?, Object?>{
+        'email': 'a@b.c',
+        'newsletter': true,
+        'goals': <Object?>['run', 'swim'],
+      },
+      'presentation': {'screenId': 'screen_1', 'placementId': 'onboarding'},
+    };
+
+    tearDown(() {
+      Purchasely.clearFormListener();
+      messenger.setMockStreamHandler(channel, null);
+    });
+
+    test('gives the values with their type, and the screen', () async {
+      emitOnListen(channel, [submission]);
+      final listener = _RecordingFormListener();
+      Purchasely.setFormListener(listener);
+      await pumpEventQueue();
+
+      final (formId, values, presentation) = listener.calls.single;
+      expect(formId, 'form_1');
+      expect(values['email'], 'a@b.c');
+      expect(values['newsletter'], true);
+      expect(values['goals'], isA<List<String>>());
+      expect(values['goals'], ['run', 'swim']);
+      expect(presentation?.screenId, 'screen_1');
+      expect(presentation?.placementId, 'onboarding');
+    });
+
+    test('accepts a form with no value and no presentation', () async {
+      emitOnListen(channel, [
+        {
+          'formId': 'form_2',
+          'values': <Object?, Object?>{},
+          'presentation': null
+        }
+      ]);
+      final listener = _RecordingFormListener();
+      Purchasely.setFormListener(listener);
+      await pumpEventQueue();
+
+      final (formId, values, presentation) = listener.calls.single;
+      expect(formId, 'form_2');
+      expect(values, isEmpty);
+      expect(presentation, isNull);
+    });
+
+    test('replaces the listener, and clear cancels the native one', () async {
+      late MockStreamHandlerEventSink sink;
+      final calls = <String>[];
+      messenger.setMockStreamHandler(
+          channel,
+          MockStreamHandler.inline(onListen: (_, s) {
+            calls.add('listen');
+            sink = s;
+          }, onCancel: (_) {
+            calls.add('cancel');
+          }));
+      final first = _RecordingFormListener();
+      final second = _RecordingFormListener();
+      Purchasely.setFormListener(first);
+      Purchasely.setFormListener(second);
+      await pumpEventQueue();
+      sink.success(submission);
+      await pumpEventQueue();
+      expect(first.calls, isEmpty);
+      expect(second.calls, hasLength(1));
+
+      Purchasely.clearFormListener();
+      await pumpEventQueue();
+      expect(calls, ['listen', 'cancel']);
+
+      Purchasely.setFormListener(first);
+      await pumpEventQueue();
+      sink.success(submission);
+      await pumpEventQueue();
+      expect(first.calls, hasLength(1));
+      expect(second.calls, hasLength(1));
+    });
+  });
+
   group('addUserSubscriptionStatusListener (6.3.0)', () {
     const channel = EventChannel('purchasely-user-subscription-status');
     final subscription = {
@@ -577,4 +662,13 @@ class _RecordingAttributeListener extends UserAttributeListener {
   void onUserAttributeRemoved(String key, PLYUserAttributeSource source) {
     removedCalls.add([key, source]);
   }
+}
+
+class _RecordingFormListener implements FormListener {
+  final calls = <(String, Map<String, dynamic>, PLYPresentation?)>[];
+
+  @override
+  void onFormSubmitted(String formId, Map<String, dynamic> values,
+          PLYPresentation? presentation) =>
+      calls.add((formId, values, presentation));
 }

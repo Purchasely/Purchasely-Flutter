@@ -7,6 +7,11 @@ Full changelog available at https://docs.purchasely.com/changelog.
 ### Added
 
 - Added `PLYAttribute.pianoVisitorId`, the Piano Analytics visitor ID (MOB-690).
+- Forms: `Purchasely.setFormListener(FormListener)` and `clearFormListener()`
+  (MOB-975). `onFormSubmitted(formId, values, presentation)` gives every answer
+  of a form in one call when the user submits it. A switch gives a `bool`, a
+  question with several answers a `List<String>`, any other answer a `String`.
+  An empty field has no entry.
 - Added `androidGestureRecognizers` to `PLYPresentationView` (MOB-830). On
   Android, an inline paywall claims every gesture that starts on it, so a
   parent scroll view does not scroll from there. Pass a tap and a horizontal

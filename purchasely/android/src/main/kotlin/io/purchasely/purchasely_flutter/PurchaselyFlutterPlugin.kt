@@ -56,6 +56,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.collections.ArrayList
 import kotlin.collections.HashMap
 import kotlin.reflect.KClass
+import io.purchasely.ext.FormListener
 import io.purchasely.ext.UserAttributeListener
 import io.purchasely.storage.userData.PLYUserAttributeSource
 import io.purchasely.storage.userData.PLYUserAttributeType
@@ -73,6 +74,10 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
     private lateinit var presentationChannel: EventChannel
     private lateinit var webRedemptionChannel: EventChannel
     private lateinit var userSubscriptionStatusChannel: EventChannel
+    private lateinit var formChannel: EventChannel
+
+    /** The native form listener while a Dart listener is attached, else null. */
+    private var formListener: FormListener? = null
 
     /** The one native status listener while a Dart listener is attached, else null. */
     private var userSubscriptionStatusListener: UserSubscriptionStatusListener? = null
@@ -118,6 +123,8 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
         if (::webRedemptionChannel.isInitialized) webRedemptionChannel.setStreamHandler(null)
         if (::userSubscriptionStatusChannel.isInitialized) userSubscriptionStatusChannel.setStreamHandler(null)
         removeUserSubscriptionStatusListener()
+        if (::formChannel.isInitialized) formChannel.setStreamHandler(null)
+        removeFormListener()
         if (::eventChannel.isInitialized) eventChannel.setStreamHandler(null)
         if (::purchaseChannel.isInitialized) purchaseChannel.setStreamHandler(null)
         if (::userAttributeChannel.isInitialized) userAttributeChannel.setStreamHandler(null)
@@ -276,6 +283,29 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
                 removeUserSubscriptionStatusListener()
             }
         })
+
+        formChannel = EventChannel(flutterPluginBinding.binaryMessenger, FORM_CHANNEL)
+        formChannel.setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                // The SDK calls it on the main thread.
+                formListener = object : FormListener {
+                    override fun onFormSubmitted(formId: String, values: Map<String, Any>, presentation: PLYPresentationBase.Loaded?) {
+                        events?.success(formSubmissionToMap(formId, values, presentation))
+                    }
+                }
+                Purchasely.formListener = formListener
+            }
+
+            override fun onCancel(arguments: Any?) {
+                removeFormListener()
+            }
+        })
+    }
+
+    /** Leaves a listener that another engine registered since. */
+    private fun removeFormListener() {
+        if (formListener != null && Purchasely.formListener === formListener) Purchasely.formListener = null
+        formListener = null
     }
 
     private fun removeUserSubscriptionStatusListener() {
@@ -1675,6 +1705,7 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
     companion object {
         private const val PRESENTATION_EVENTS_CHANNEL = "purchasely-presentation-events"
         private const val WEB_REDEMPTION_CHANNEL = "purchasely-web-redemption"
+        private const val FORM_CHANNEL = "purchasely-forms"
         private const val USER_SUBSCRIPTION_STATUS_CHANNEL = "purchasely-user-subscription-status"
 
         private lateinit var channel : MethodChannel
@@ -1869,6 +1900,16 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
         val pendingInterceptors = ConcurrentHashMap<String, (PLYInterceptResult) -> Unit>()
 
         /** `{isActive, reason (enum name or null), subscription (same map as userSubscriptions, or null)}`. */
+        internal fun formSubmissionToMap(
+            formId: String,
+            values: Map<String, Any>,
+            presentation: PLYPresentationBase.Loaded?,
+        ): Map<String, Any?> = mapOf(
+            "formId" to formId,
+            "values" to values,
+            "presentation" to presentation?.let { presentationToMap(it) },
+        )
+
         internal fun userSubscriptionStatusToMap(status: PLYUserSubscriptionStatus): Map<String, Any?> = mapOf(
             "isActive" to status.isActive,
             "reason" to status.reason?.name,

@@ -798,6 +798,28 @@ class MyUserAttributeListener implements UserAttributeListener {
 Purchasely.setUserAttributeListener(MyUserAttributeListener());
 ```
 
+### Forms Listener (6.4.0)
+
+When the user submits a form of a Purchasely screen, the listener gets every
+answer in one call:
+
+```dart
+class MyFormListener implements FormListener {
+  @override
+  void onFormSubmitted(String formId, Map<String, dynamic> values,
+      PLYPresentation? presentation) {
+    final email = values['email'] as String?;
+    final newsletter = values['newsletter'] as bool?;
+  }
+}
+
+Purchasely.setFormListener(MyFormListener());
+```
+
+A switch gives a `bool`, a question with several answers gives a
+`List<String>`, and any other answer gives a `String`. An empty field has no
+entry. The listener stays until `Purchasely.clearFormListener()`.
+
 ---
 
 ## Pre-fetching Screens

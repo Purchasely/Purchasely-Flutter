@@ -46,7 +46,7 @@ xcodebuild test -workspace Runner.xcworkspace -scheme Runner -destination 'platf
 ## Architecture
 
 - Dart (`purchasely/lib/`): `purchasely_flutter.dart` is the public `Purchasely` class and types. `native_view_widget.dart` is the platform view. `src/` holds the v6 builders and models (`purchasely_builder`, `presentation_builder`, `presentation_request`, `bridge`, `action_interceptor`, `transition`, `web_redemption`, and others).
-- Channels: MethodChannel `purchasely`. EventChannels `purchasely-events`, `purchasely-purchases`, `purchasely-user-attributes`, `purchasely-presentation-events`, `purchasely-web-redemption`. Change both native sides when you change a channel contract.
+- Channels: MethodChannel `purchasely`. EventChannels `purchasely-events`, `purchasely-purchases`, `purchasely-user-attributes`, `purchasely-presentation-events`, `purchasely-web-redemption`, `purchasely-forms`. Change both native sides when you change a channel contract.
 - iOS (`purchasely/ios/purchasely_flutter/Classes/`): `SwiftPurchaselyFlutterPlugin.swift` handles all calls, `PLY*+ToMap.swift` convert native types to maps, `NativeView*.swift` is the platform view. Packaged for CocoaPods (`purchasely/ios/purchasely_flutter.podspec`, iOS 13.4) and SwiftPM (`purchasely/ios/purchasely_flutter/Package.swift`). Keep both in step.
 - Android (`purchasely/android/src/main/kotlin/io/purchasely/purchasely_flutter/`): `PurchaselyFlutterPlugin.kt` handles all calls, `NativeView*.kt` is the platform view. Kotlin 2.3.21, JVM 17, minSdk 23, compileSdk 36. The build opts out of AGP 9 built-in Kotlin, so keep that setting.
 - `VERSIONS.md` maps each Flutter SDK version to its native iOS and Android versions.
