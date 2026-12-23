@@ -9,6 +9,7 @@ import 'src/custom_screen.dart' as custom_screen
 import 'src/action_interceptor.dart'
     show PLYPresentationActionKind, PLYActionInterceptorHandler;
 import 'src/bridge.dart' show PurchaselyBridge;
+import 'src/form_listener.dart' as form_listener;
 import 'src/ply_models.dart';
 import 'src/ply_transformers.dart';
 import 'src/presentation.dart' show PLYPresentation, PLYPresentationType;
@@ -37,6 +38,7 @@ import 'src/web_redemption.dart' as web_redemption
 // ActionInterceptor…).
 export 'src/action_interceptor.dart';
 export 'src/custom_screen.dart' show PLYCustomScreenBuilder;
+export 'src/form_listener.dart' show FormListener;
 export 'src/ply_models.dart';
 export 'src/presentation.dart';
 export 'src/presentation_builder.dart';
@@ -227,6 +229,15 @@ class Purchasely {
       }
     });
   }
+
+  /// Sets the listener that receives the values of a form when the user submits
+  /// it, replacing any listener already set (6.4.0). It stays until
+  /// [clearFormListener].
+  static void setFormListener(form_listener.FormListener listener) =>
+      form_listener.setFormListener(listener);
+
+  /// Removes the listener set with [setFormListener].
+  static void clearFormListener() => form_listener.clearFormListener();
 
   /// Maps the source string to the enum
   static PLYUserAttributeSource _mapSource(int source) {
@@ -1001,7 +1012,8 @@ class Purchasely {
     )
       ..redemption = _redemptionFromMap(properties['redemption'])
       ..experiment_id = properties['experiment_id'] as String?
-      ..experiment_variant_id = properties['experiment_variant_id'] as String?;
+      ..experiment_variant_id = properties['experiment_variant_id'] as String?
+      ..component_name = properties['component_name'] as String?;
   }
 
   /// Maps the `redemption` block of a `REDEMPTION_CONSUMED` /
@@ -1122,6 +1134,9 @@ enum PLYAttribute {
   sendinblueUserEmail,
   iterableUserEmail,
   iterableUserId,
+
+  /// AT Internet is now Piano Analytics.
+  @Deprecated('Use pianoVisitorId')
   atInternetIdClient,
   mParticleUserId,
   customerioUserId,
@@ -1133,6 +1148,9 @@ enum PLYAttribute {
   oneSignalExternalId,
   batchCustomUserId,
   oneSignalUserId,
+
+  /// The Piano Analytics visitor ID (6.4.0).
+  pianoVisitorId,
 }
 
 enum PLYDataProcessingLegalBasis { essential, optional }
@@ -1364,6 +1382,10 @@ class PLYEventProperties {
 
   /// The arm of [experiment_id] the user got. See [experiment_id].
   String? experiment_variant_id;
+
+  /// The name of the quiz or select. Set on `OPTIONS_VALIDATED`, null
+  /// otherwise. New in 6.4.0. Assigned after construction, like [redemption].
+  String? component_name;
 
   PLYEventProperties(
       this.sdk_version,

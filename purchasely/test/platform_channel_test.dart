@@ -527,6 +527,13 @@ void main() {
         expect(methodCalls.first.arguments['attribute'], 11);
       });
 
+      test('setAttribute with pianoVisitorId', () async {
+        await Purchasely.setAttribute(PLYAttribute.pianoVisitorId, 'piano-123');
+
+        expect(methodCalls.first.arguments['attribute'], 22);
+        expect(methodCalls.first.arguments['value'], 'piano-123');
+      });
+
       test('setAttribute with mParticleUserId', () async {
         await Purchasely.setAttribute(
             PLYAttribute.mParticleUserId, 'mparticle-456');

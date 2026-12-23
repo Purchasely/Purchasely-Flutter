@@ -1,7 +1,21 @@
 ## 6.4.0
 
+Native SDKs: iOS `Purchasely 6.4.0`, Android `io.purchasely:core 6.4.0`.
+
+Full changelog available at https://docs.purchasely.com/changelog.
+
 ### Added
 
+- Added `PLYAttribute.pianoVisitorId`, the Piano Analytics visitor ID (MOB-690).
+- Forms: `Purchasely.setFormListener(FormListener)` and `clearFormListener()`
+  (MOB-975). `onFormSubmitted(formId, values, presentation)` gives every answer
+  of a form in one call when the user submits it. A text field gives a
+  `String`. A selected option gives its value: a `bool` when the value is `true`
+  or `false` (a switch or a radio button), else a `String`. A question with
+  several answers gives a `List<String>`.
+  A field that is empty or hidden has no entry. A quiz that the user validates
+  also calls the listener.
+- Added `PLYEventProperties.component_name`, set on `OPTIONS_VALIDATED`.
 - Added `androidGestureRecognizers` to `PLYPresentationView` (MOB-830). On
   Android, an inline paywall claims every gesture that starts on it, so a
   parent scroll view does not scroll from there. Pass a tap and a horizontal
@@ -19,6 +33,27 @@
   engine runs them. The `Purchasely` listeners stay on the app's engine.
   On Android, a plugin that needs an Activity fails in a Custom Screen.
 
+### Deprecated
+
+- `PLYAttribute.atInternetIdClient`: use `pianoVisitorId`. It still works.
+
+### Changed
+
+- `userLogin()` with another user while one is logged in now logs the first
+  user out. The native SDKs send `USER_LOGGED_OUT`, then `USER_LOGGED_IN`, and
+  clear the user attributes of the first user. Set the attributes of the new
+  user after `userLogin()`.
+- The built-in attribute `ply_campaigns` replaces `ply_experiments`,
+  `ply_number_of_campaigns_displayed`, `ply_campaigns_first_displayed_at`,
+  `ply_campaigns_last_displayed_at` and
+  `ply_campaigns_last_display_session_number`. `getBuiltInAttributes()` and
+  `getBuiltInAttribute()` no longer return them.
+- The native SDKs no longer save the answers given in a screen as user
+  attributes when the user refuses the `personalization` purpose.
+- iOS: closing a flow sends one `PRESENTATION_CLOSED`, not one for each step.
+- iOS: campaigns that SDK events trigger no longer depend on the `analytics`
+  consent. To stop campaigns, withdraw `campaigns`.
+
 ### Fixed
 
 - iOS: an inline paywall (`PLYPresentationView`) no longer crashes with
@@ -30,6 +65,9 @@
 - iOS: an inline paywall no longer closes on the `PRESENTATION_CLOSED` event
   of another presentation. Examples: a full-screen paywall, or a screen opened
   from the inline paywall. It closes only on its own dismissal.
+- Android: `getBuiltInAttributes()` and `getBuiltInAttribute()` no longer fail
+  when an attribute contains JSON values, for example the subscriptions of the
+  user.
 
 ## 6.3.0
 

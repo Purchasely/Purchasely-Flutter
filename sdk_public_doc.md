@@ -52,7 +52,7 @@ Add the Purchasely Flutter SDK to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  purchasely_flutter: 6.3.0
+  purchasely_flutter: 6.4.0
 ```
 
 Then run:
@@ -74,8 +74,8 @@ Google Play Billing extension:
 
 ```yaml
 dependencies:
-  purchasely_flutter: 6.3.0
-  purchasely_google: 6.3.0
+  purchasely_flutter: 6.4.0
+  purchasely_google: 6.4.0
 ```
 
 #### Video Player (Required for Video Paywalls)
@@ -84,14 +84,14 @@ If your presentations contain videos, add the Android video player extension:
 
 ```yaml
 dependencies:
-  purchasely_android_player: 6.3.0
+  purchasely_android_player: 6.4.0
 ```
 
 > ⚠️ **All Purchasely packages must be at the exact same version.** Mismatched
 > versions will cause runtime errors or unexpected behavior.
 
-> **Native dependency.** This release targets the Purchasely 6.2 native SDKs
-> (iOS `Purchasely 6.3.0`, Android `io.purchasely:core 6.3.0`), published on the
+> **Native dependency.** This release targets the Purchasely 6.4 native SDKs
+> (iOS `Purchasely 6.4.0`, Android `io.purchasely:core 6.4.0`), published on the
 > CocoaPods trunk and Maven Central — so the project builds from the public
 > repositories.
 
@@ -797,6 +797,31 @@ class MyUserAttributeListener implements UserAttributeListener {
 
 Purchasely.setUserAttributeListener(MyUserAttributeListener());
 ```
+
+### Forms Listener (6.4.0)
+
+When the user submits a form of a Purchasely screen, the listener gets every
+answer in one call:
+
+```dart
+class MyFormListener implements FormListener {
+  @override
+  void onFormSubmitted(String formId, Map<String, dynamic> values,
+      PLYPresentation? presentation) {
+    final email = values['email'] as String?;
+    final newsletter = values['newsletter'] as bool?;
+  }
+}
+
+Purchasely.setFormListener(MyFormListener());
+```
+
+A text field gives a `String`. A selected option gives its value: a `bool` when
+the value is `true` or `false` (a switch or a radio button), else a `String`. So
+a switch with custom values gives a `String`. A question with several answers
+gives a `List<String>`. A field that is empty or hidden has no entry. A quiz that the user validates also calls the listener. The
+next actions of the button, for example close, do not wait for it. The listener
+stays until `Purchasely.clearFormListener()`.
 
 ---
 

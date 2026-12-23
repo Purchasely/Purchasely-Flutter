@@ -1253,6 +1253,7 @@ void main() {
       expect(PLYAttribute.batchCustomUserId.index, 20);
       // REC-11 / ENM-03: added for parity with both native SDKs.
       expect(PLYAttribute.oneSignalUserId.index, 21);
+      expect(PLYAttribute.pianoVisitorId.index, 22);
     });
 
     test('PLYAttribute has no oneSignalPlayerId case (REC-11 / ENM-03)', () {
@@ -1948,6 +1949,7 @@ void main() {
       expect(PLYAttribute.oneSignalExternalId.index, 19);
       expect(PLYAttribute.batchCustomUserId.index, 20);
       expect(PLYAttribute.oneSignalUserId.index, 21);
+      expect(PLYAttribute.pianoVisitorId.index, 22);
     });
   });
 

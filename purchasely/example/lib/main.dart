@@ -70,6 +70,7 @@ class _MyAppState extends State<MyApp> {
       });*/
 
       Purchasely.addUserSubscriptionStatusListener(_onUserSubscriptionStatus);
+      Purchasely.setFormListener(_FormLogger());
 
       bool configured =
           await Purchasely.apiKey('fcb39be4-2ba4-4db7-bde3-2a5a1e20745d')
@@ -142,8 +143,7 @@ class _MyAppState extends State<MyApp> {
       Purchasely.setAttribute(
           PLYAttribute.iterableUserEmail, "iterableUserEmail");
       Purchasely.setAttribute(PLYAttribute.iterableUserId, "iterableUserId");
-      Purchasely.setAttribute(
-          PLYAttribute.atInternetIdClient, "atInternetIdClient");
+      Purchasely.setAttribute(PLYAttribute.pianoVisitorId, "pianoVisitorId");
       Purchasely.setAttribute(PLYAttribute.mParticleUserId, "mParticleUserId");
       Purchasely.setAttribute(
           PLYAttribute.customerioUserId, "customerioUserId");
@@ -591,5 +591,15 @@ class MyUserAttributeListener implements UserAttributeListener {
   @override
   void onUserAttributeRemoved(String key, PLYUserAttributeSource source) {
     print("Attribute removed: $key, Source: $source");
+  }
+}
+
+/// Logs every form that the user submits in a Purchasely screen.
+class _FormLogger implements FormListener {
+  @override
+  void onFormSubmitted(String formId, Map<String, dynamic> values,
+      PLYPresentation? presentation) {
+    // The values can hold personal data: log the field names only.
+    print('Form $formId of ${presentation?.screenId}: ${values.keys}');
   }
 }

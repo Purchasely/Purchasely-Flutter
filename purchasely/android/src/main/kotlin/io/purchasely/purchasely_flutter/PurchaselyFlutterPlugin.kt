@@ -40,6 +40,11 @@ import io.purchasely.models.PLYSubscriptionData
 import io.purchasely.models.PLYWebRedemptionContext
 import io.purchasely.models.PLYWebRedemptionResult
 import kotlinx.coroutines.*
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.longOrNull
 import io.purchasely.ext.Purchasely
 // `Colors` is the (public) type of the public `PLYTransition.backgroundColors`
 // field; it lives under `internal.` by package convention only.
@@ -56,6 +61,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.collections.ArrayList
 import kotlin.collections.HashMap
 import kotlin.reflect.KClass
+import io.purchasely.ext.FormListener
 import io.purchasely.ext.UserAttributeListener
 import io.purchasely.storage.userData.PLYUserAttributeSource
 import io.purchasely.storage.userData.PLYUserAttributeType
@@ -73,6 +79,10 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
     private lateinit var presentationChannel: EventChannel
     private lateinit var webRedemptionChannel: EventChannel
     private lateinit var userSubscriptionStatusChannel: EventChannel
+    private lateinit var formChannel: EventChannel
+
+    /** The native form listener while a Dart listener is attached, else null. */
+    private var formListener: FormListener? = null
 
     /** The one native status listener while a Dart listener is attached, else null. */
     private var userSubscriptionStatusListener: UserSubscriptionStatusListener? = null
@@ -118,6 +128,8 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
         if (::webRedemptionChannel.isInitialized) webRedemptionChannel.setStreamHandler(null)
         if (::userSubscriptionStatusChannel.isInitialized) userSubscriptionStatusChannel.setStreamHandler(null)
         removeUserSubscriptionStatusListener()
+        if (::formChannel.isInitialized) formChannel.setStreamHandler(null)
+        removeFormListener()
         if (::eventChannel.isInitialized) eventChannel.setStreamHandler(null)
         if (::purchaseChannel.isInitialized) purchaseChannel.setStreamHandler(null)
         if (::userAttributeChannel.isInitialized) userAttributeChannel.setStreamHandler(null)
@@ -276,6 +288,29 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
                 removeUserSubscriptionStatusListener()
             }
         })
+
+        formChannel = EventChannel(flutterPluginBinding.binaryMessenger, FORM_CHANNEL)
+        formChannel.setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                // The SDK calls it on the main thread.
+                formListener = object : FormListener {
+                    override fun onFormSubmitted(formId: String, values: Map<String, Any>, presentation: PLYPresentationBase.Loaded?) {
+                        events?.success(formSubmissionToMap(formId, values, presentation))
+                    }
+                }
+                Purchasely.formListener = formListener
+            }
+
+            override fun onCancel(arguments: Any?) {
+                removeFormListener()
+            }
+        })
+    }
+
+    /** Leaves a listener that another engine registered since. */
+    private fun removeFormListener() {
+        if (formListener != null && Purchasely.formListener === formListener) Purchasely.formListener = null
+        formListener = null
     }
 
     private fun removeUserSubscriptionStatusListener() {
@@ -745,7 +780,7 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
             }
             .build()
 
-        Purchasely.sdkBridgeVersion = "6.3.0"
+        Purchasely.sdkBridgeVersion = "6.4.0"
         Purchasely.appTechnology = PLYAppTechnology.FLUTTER
 
         Purchasely.start { error ->
@@ -1367,6 +1402,7 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
             FlutterPLYAttribute.oneSignalExternalId.ordinal -> Attribute.ONESIGNAL_EXTERNAL_ID
             FlutterPLYAttribute.batchCustomUserId.ordinal -> Attribute.BATCH_CUSTOM_USER_ID
             FlutterPLYAttribute.oneSignalUserId.ordinal -> Attribute.ONESIGNAL_USER_ID
+            FlutterPLYAttribute.pianoVisitorId.ordinal -> Attribute.PIANO_VISITOR_ID
             else -> null
         }
 
@@ -1482,6 +1518,13 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
                     else -> value
                 }
             }
+            // The SDK gives some built-in attributes as JSON, which the Flutter codec cannot encode.
+            is JsonNull -> null
+            is JsonPrimitive ->
+                if (value.isString) value.content
+                else value.booleanOrNull ?: value.longOrNull ?: value.doubleOrNull
+            is List<*> -> value.map { getUserAttributeValueForFlutter(it) }
+            is Map<*, *> -> value.mapValues { getUserAttributeValueForFlutter(it.value) }
             else -> value
         }
     }
@@ -1674,6 +1717,7 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
     companion object {
         private const val PRESENTATION_EVENTS_CHANNEL = "purchasely-presentation-events"
         private const val WEB_REDEMPTION_CHANNEL = "purchasely-web-redemption"
+        private const val FORM_CHANNEL = "purchasely-forms"
         private const val USER_SUBSCRIPTION_STATUS_CHANNEL = "purchasely-user-subscription-status"
 
         private lateinit var channel : MethodChannel
@@ -1867,6 +1911,17 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
         // can route to the right SDK completion.
         val pendingInterceptors = ConcurrentHashMap<String, (PLYInterceptResult) -> Unit>()
 
+        /** `{formId, values, presentation (or null)}`. */
+        internal fun formSubmissionToMap(
+            formId: String,
+            values: Map<String, Any>,
+            presentation: PLYPresentationBase.Loaded?,
+        ): Map<String, Any?> = mapOf(
+            "formId" to formId,
+            "values" to values,
+            "presentation" to presentation?.let { presentationToMap(it) },
+        )
+
         /** `{isActive, reason (enum name or null), subscription (same map as userSubscriptions, or null)}`. */
         internal fun userSubscriptionStatusToMap(status: PLYUserSubscriptionStatus): Map<String, Any?> = mapOf(
             "isActive" to status.isActive,
@@ -1973,6 +2028,7 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
             oneSignalExternalId,
             batchCustomUserId,
             oneSignalUserId,
+            pianoVisitorId,
         }
     }
 }

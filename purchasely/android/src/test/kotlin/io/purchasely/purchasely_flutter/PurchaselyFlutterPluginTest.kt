@@ -8,6 +8,7 @@ import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.StandardMethodCodec
 import io.purchasely.ext.presentation.PLYPresentationBase
 import io.purchasely.ext.presentation.PLYPresentationType
 import io.mockk.Called
@@ -49,6 +50,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
@@ -198,6 +200,26 @@ class PurchaselyFlutterPluginTest {
         plugin.onMethodCall(MethodCall("display", mapOf<String, Any?>()), mockResult)
 
         verify { mockResult.error("-1", "requestId is required", null) }
+    }
+
+    @Test
+    fun `getBuiltInAttributes gives values that the Flutter codec can encode`() {
+        val json = kotlinx.serialization.json.Json.parseToJsonElement(
+            """[{"plan":{"id":"p"},"trial":false,"count":2,"revenue":1.5,"offer":null}]"""
+        )
+        mockkObject(Purchasely)
+        mockkStatic(Purchasely::class)
+        every { Purchasely.getBuiltInAttributes() } returns mapOf("ply_expired_subscriptions" to json)
+        val sent = io.mockk.slot<Any>()
+        every { mockResult.success(capture(sent)) } returns Unit
+
+        plugin.onMethodCall(MethodCall("getBuiltInAttributes", null), mockResult)
+
+        val codec = io.flutter.plugin.common.StandardMessageCodec.INSTANCE
+        val message = codec.encodeMessage(sent.captured)!!
+        message.rewind()
+        val entry = mapOf("plan" to mapOf("id" to "p"), "trial" to false, "count" to 2L, "revenue" to 1.5, "offer" to null)
+        assertEquals(mapOf("ply_expired_subscriptions" to listOf(entry)), codec.decodeMessage(message))
     }
 
     @Test
@@ -786,6 +808,97 @@ class PurchaselyFlutterPluginTest {
         verify(exactly = 1) { loaded.exposed() }
         verify { mockResult.success(true) }
     }
+
+    // region forms (6.4.0)
+
+    /** One Flutter engine: drives the real `purchasely-forms` channel through its messenger. */
+    private class FormEngine(cacheDir: java.io.File) {
+        val received = mutableListOf<Any?>()
+        private var handler: BinaryMessenger.BinaryMessageHandler? = null
+        private val messenger = mockk<BinaryMessenger>(relaxed = true) {
+            every { setMessageHandler("purchasely-forms", any()) } answers { handler = secondArg() }
+            every { send("purchasely-forms", any()) } answers {
+                received += StandardMethodCodec.INSTANCE.decodeEnvelope(secondArg<ByteBuffer>().apply { flip() })
+            }
+        }
+        private val binding = mockk<FlutterPlugin.FlutterPluginBinding>(relaxed = true) {
+            every { binaryMessenger } returns messenger
+            every { applicationContext } returns mockk(relaxed = true) { every { this@mockk.cacheDir } returns cacheDir }
+        }
+        private val plugin = PurchaselyFlutterPlugin().apply { onAttachedToEngine(binding) }
+
+        fun listen() = call("listen")
+        fun cancel() = call("cancel")
+        fun detach() = plugin.onDetachedFromEngine(binding)
+
+        private fun call(method: String) {
+            val message = StandardMethodCodec.INSTANCE.encodeMethodCall(MethodCall(method, null))
+            handler!!.onMessage(message.apply { flip() }) {}
+        }
+    }
+
+    private fun formEngine() = FormEngine(Files.createTempDirectory("ply-flutter-form").toFile())
+
+    @Test
+    fun `a submitted form reaches Dart until the Dart listener is cancelled`() {
+        val engine = formEngine()
+        assertNull(Purchasely.formListener)
+
+        engine.listen()
+        Purchasely.formListener!!.onFormSubmitted(
+            "form_1", mapOf("email" to "a@b.co", "newsletter" to true, "goals" to listOf("run", "swim")), null
+        )
+
+        val form = engine.received.single() as Map<*, *>
+        assertEquals("form_1", form["formId"])
+        assertEquals(
+            mapOf("email" to "a@b.co", "newsletter" to true, "goals" to listOf("run", "swim")), form["values"]
+        )
+        assertNull(form["presentation"])
+
+        engine.cancel()
+        assertNull(Purchasely.formListener)
+    }
+
+    @Test
+    fun `detaching the engine removes its form listener`() {
+        val engine = formEngine()
+        engine.listen()
+        assertNotNull(Purchasely.formListener)
+
+        engine.detach()
+
+        assertNull(Purchasely.formListener)
+    }
+
+    @Test
+    fun `an older engine that cancels or detaches keeps the form listener of the newer one`() {
+        val cancelled = formEngine().apply { listen() }
+        val detached = formEngine().apply { listen() }
+        val newer = formEngine().apply { listen() }
+        val listener = Purchasely.formListener
+
+        cancelled.cancel()
+        detached.detach()
+
+        assertNotNull(listener)
+        assertTrue(Purchasely.formListener === listener)
+        newer.cancel()
+        assertNull(Purchasely.formListener)
+    }
+
+    @Test
+    fun `formSubmissionToMap keeps the type of each value and accepts no presentation`() {
+        val values = mapOf("email" to "a@b.c", "newsletter" to true, "goals" to listOf("run", "swim"))
+
+        val map = PurchaselyFlutterPlugin.formSubmissionToMap("form_1", values, null)
+
+        assertEquals("form_1", map["formId"])
+        assertEquals(values, map["values"])
+        assertTrue(map.containsKey("presentation") && map["presentation"] == null)
+    }
+
+    // endregion
 
     // region user subscription status (6.3.0)
 

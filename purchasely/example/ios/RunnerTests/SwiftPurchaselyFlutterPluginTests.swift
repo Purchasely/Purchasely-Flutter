@@ -62,7 +62,7 @@ class SwiftPurchaselyFlutterPluginTests: XCTestCase {
         // Mirrors the chain used by `SwiftPurchaselyFlutterPlugin.start(...)`.
         let builder = Purchasely.apiKey("test-api-key")
             .appTechnology(.flutter)
-            .sdkBridgeVersion("6.3.0")
+            .sdkBridgeVersion("6.4.0")
             .runningMode(.full)
             .logLevel(.debug)
             .storekitSettings(.storeKit2)
@@ -524,6 +524,61 @@ class SwiftPurchaselyFlutterPluginTests: XCTestCase {
         XCTAssertNotNil(exposed)
     }
 
+    /// The SDK holds the form delegate strongly, so a handler that it still holds stays alive.
+    func testFormHandlerCancelKeepsTheListenerOfAnotherEngine() {
+        weak var first: FormHandler?
+        weak var second: FormHandler?
+        autoreleasepool {
+            let firstHandler = FormHandler()
+            let secondHandler = FormHandler()
+            first = firstHandler
+            second = secondHandler
+            _ = firstHandler.onListen(withArguments: nil, eventSink: { _ in })
+            _ = secondHandler.onListen(withArguments: nil, eventSink: { _ in })
+            _ = firstHandler.onCancel(withArguments: nil)
+        }
+        XCTAssertNil(first)
+        XCTAssertNotNil(second, "the first engine must not clear the listener of the second one")
+
+        autoreleasepool { second?.release() }
+        XCTAssertNil(second)
+    }
+
+    func testDetachFromEngineReleasesTheFormListener() {
+        let registrar = FakeRegistrar()
+        SwiftPurchaselyFlutterPlugin.register(with: registrar)
+        let plugin = SwiftPurchaselyFlutterPlugin.shared!
+        XCTAssertTrue(registrar.published === plugin, "Flutter detaches only a published plugin")
+        _ = plugin.formHandler.onListen(withArguments: nil, eventSink: { _ in })
+        XCTAssertTrue(FormHandler.delegateOwner === plugin.formHandler)
+
+        plugin.detachFromEngine(for: registrar)
+
+        XCTAssertNil(FormHandler.delegateOwner)
+        XCTAssertNil(plugin.formHandler.eventSink)
+    }
+
+    func testFormHandlerSendsTheSubmissionWhileDartListens() {
+        let handler = FormHandler()
+        var events: [[String: Any]] = []
+        handler.eventSink = { events.append($0 as? [String: Any] ?? [:]) }
+
+        handler.onFormSubmitted(formId: "form_1",
+                                values: ["email": "a@b.c", "newsletter": true, "goals": ["run", "swim"]],
+                                presentation: nil)
+
+        XCTAssertEqual(events.count, 1)
+        XCTAssertEqual(events.first?["formId"] as? String, "form_1")
+        let values = events.first?["values"] as? [String: Any]
+        XCTAssertEqual(values?["email"] as? String, "a@b.c")
+        XCTAssertEqual(values?["newsletter"] as? Bool, true)
+        XCTAssertEqual(values?["goals"] as? [String], ["run", "swim"])
+
+        handler.eventSink = nil
+        handler.onFormSubmitted(formId: "form_1", values: [:], presentation: nil)
+        XCTAssertEqual(events.count, 1)
+    }
+
     func testUserSubscriptionStatusBody() {
         let sub: [String: Any] = ["purchaseToken": "t"]
         let purchased = UserSubscriptionStatusHandler.body(isActive: true, reason: .purchased, subscription: sub)
@@ -845,7 +900,8 @@ private final class FakeRegistrar: NSObject, FlutterPluginRegistrar {
     func register(_ factory: FlutterPlatformViewFactory, withId factoryId: String) {}
     func register(_ factory: FlutterPlatformViewFactory, withId factoryId: String,
                   gestureRecognizersBlockingPolicy: FlutterPlatformViewGestureRecognizersBlockingPolicy) {}
-    func publish(_ value: NSObject) {}
+    private(set) var published: NSObject?
+    func publish(_ value: NSObject) { published = value }
     func addMethodCallDelegate(_ delegate: FlutterPlugin, channel: FlutterMethodChannel) {
         delegates.append(delegate)
     }

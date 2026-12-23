@@ -56,6 +56,9 @@ public class SwiftPurchaselyFlutterPlugin: NSObject, FlutterPlugin {
     let userSubscriptionStatusChannel: FlutterEventChannel
     let userSubscriptionStatusHandler: UserSubscriptionStatusHandler
 
+    let formChannel: FlutterEventChannel
+    let formHandler: FormHandler
+
     // Web2App redemption outcomes (6.1.0). Held as a stored property, not a local
     // in `start`: `PurchaselyBuilder` retains the delegate only until it is applied,
     // and the SDK then keeps a weak reference — a local would be released and the
@@ -100,6 +103,11 @@ public class SwiftPurchaselyFlutterPlugin: NSObject, FlutterPlugin {
                                                                  binaryMessenger: registrar.messenger())
         self.userSubscriptionStatusHandler = UserSubscriptionStatusHandler()
         self.userSubscriptionStatusChannel.setStreamHandler(self.userSubscriptionStatusHandler)
+
+        self.formChannel = FlutterEventChannel(name: "purchasely-forms",
+                                               binaryMessenger: registrar.messenger())
+        self.formHandler = FormHandler()
+        self.formChannel.setStreamHandler(self.formHandler)
 
         self.webRedemptionChannel = FlutterEventChannel(name: "purchasely-web-redemption",
                                                         binaryMessenger: registrar.messenger())
@@ -159,9 +167,15 @@ public class SwiftPurchaselyFlutterPlugin: NSObject, FlutterPlugin {
 
         let instance = SwiftPurchaselyFlutterPlugin(with: registrar)
         registrar.addMethodCallDelegate(instance, channel: channel)
+        // Flutter calls detachFromEngine(for:) only on a published plugin.
+        registrar.publish(instance)
 
         let factory = NativeViewFactory(messenger: registrar.messenger())
         registrar.register(factory, withId: "io.purchasely.purchasely_flutter/native_view")
+    }
+
+    public func detachFromEngine(for registrar: FlutterPluginRegistrar) {
+        formHandler.release()
     }
 
     public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -450,7 +464,7 @@ public class SwiftPurchaselyFlutterPlugin: NSObject, FlutterPlugin {
 
         var builder = Purchasely.apiKey(apiKey)
             .appTechnology(.flutter)
-            .sdkBridgeVersion("6.3.0")
+            .sdkBridgeVersion("6.4.0")
 
         if let userId = (arguments["appUserId"] as? String) ?? (arguments["userId"] as? String), !userId.isEmpty {
             builder = builder.appUserId(userId)
@@ -919,19 +933,22 @@ public class SwiftPurchaselyFlutterPlugin: NSObject, FlutterPlugin {
         // so attribution fields (audience/AB test/campaign) survive the bridge.
         return [
             "contentId": info.contentId,
-            "presentation": info.presentation.map { p in
-                [
-                    "screenId": p.screenId,
-                    "placementId": p.placementId as Any,
-                    "audienceId": p.audienceId as Any,
-                    "abTestId": p.abTestId as Any,
-                    "abTestVariantId": p.abTestVariantId as Any,
-                    "campaignId": p.campaignId as Any,
-                    "flowId": p.flowId as Any,
-                    "language": p.language,
-                    "type": p.type.rawValue,
-                ]
-            } as Any?,
+            "presentation": info.presentation.map(sourcePresentationToMap) as Any?,
+        ]
+    }
+
+    /// The attribution fields of the screen an action or a form comes from.
+    static func sourcePresentationToMap(_ p: PLYPresentation) -> [String: Any] {
+        return [
+            "screenId": p.screenId,
+            "placementId": p.placementId as Any,
+            "audienceId": p.audienceId as Any,
+            "abTestId": p.abTestId as Any,
+            "abTestVariantId": p.abTestVariantId as Any,
+            "campaignId": p.campaignId as Any,
+            "flowId": p.flowId as Any,
+            "language": p.language,
+            "type": p.type.rawValue,
         ]
     }
 
@@ -1425,6 +1442,8 @@ public class SwiftPurchaselyFlutterPlugin: NSObject, FlutterPlugin {
                 return .batchCustomUserId
             case .oneSignalUserId:
                 return .oneSignalUserId
+            case .pianoVisitorId:
+                return .pianoVisitorId
             }
         }()
 
@@ -1926,6 +1945,44 @@ class WebRedemptionHandler: NSObject, FlutterStreamHandler, PLYWebRedemptionDele
     }
 }
 
+/// Bridges `PLYFormDelegate` to the `purchasely-forms` channel while Dart listens.
+class FormHandler: NSObject, FlutterStreamHandler, PLYFormDelegate {
+
+    /// The handler that the SDK holds as form delegate: each Flutter engine has its own
+    /// handler, and the SDK has no getter for its delegate.
+    static weak var delegateOwner: FormHandler?
+
+    var eventSink: FlutterEventSink?
+
+    func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+        self.eventSink = events
+        Purchasely.setFormDelegate(self)
+        Self.delegateOwner = self
+        return nil
+    }
+
+    func onCancel(withArguments arguments: Any?) -> FlutterError? {
+        release()
+        return nil
+    }
+
+    func release() {
+        eventSink = nil
+        guard Self.delegateOwner === self else { return }
+        Purchasely.setFormDelegate(nil)
+        Self.delegateOwner = nil
+    }
+
+    /// The SDK calls this on the main thread.
+    func onFormSubmitted(formId: String, values: [String: Any], presentation: PLYPresentation?) {
+        eventSink?([
+            "formId": formId,
+            "values": values,
+            "presentation": presentation.map(SwiftPurchaselyFlutterPlugin.sourcePresentationToMap) as Any,
+        ] as [String: Any])
+    }
+}
+
 class UserAttributesHandler: NSObject, FlutterStreamHandler, PLYUserAttributeDelegate {
 
     var eventSink: FlutterEventSink?
@@ -2071,4 +2128,5 @@ enum FlutterPLYAttribute: Int {
     case oneSignalExternalId
     case batchCustomUserId
     case oneSignalUserId
+    case pianoVisitorId
 }
