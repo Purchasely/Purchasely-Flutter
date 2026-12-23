@@ -1,5 +1,9 @@
 ## 6.4.0
 
+Native SDKs: iOS `Purchasely 6.4.0`, Android `io.purchasely:core 6.4.0`.
+
+Full changelog available at https://docs.purchasely.com/changelog.
+
 ### Added
 
 - Added `androidGestureRecognizers` to `PLYPresentationView` (MOB-830). On
@@ -18,6 +22,18 @@
   call the `Purchasely` methods (`userLogin`, ...): the plugin of the app's
   engine runs them. The `Purchasely` listeners stay on the app's engine.
   On Android, a plugin that needs an Activity fails in a Custom Screen.
+
+### Changed
+
+- `userLogin()` with another user while one is logged in now logs the first
+  user out. The native SDKs send `USER_LOGGED_OUT`, then `USER_LOGGED_IN`, and
+  clear the user attributes of the first user. Set the attributes of the new
+  user after `userLogin()`.
+- The native SDKs no longer save the answers given in a screen as user
+  attributes when the user refuses the `personalization` purpose.
+- iOS: closing a flow sends one `PRESENTATION_CLOSED`, not one for each step.
+- iOS: campaigns that SDK events trigger no longer depend on the `analytics`
+  consent. To stop campaigns, withdraw `campaigns`.
 
 ### Fixed
 
