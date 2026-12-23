@@ -40,6 +40,11 @@ import io.purchasely.models.PLYSubscriptionData
 import io.purchasely.models.PLYWebRedemptionContext
 import io.purchasely.models.PLYWebRedemptionResult
 import kotlinx.coroutines.*
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.longOrNull
 import io.purchasely.ext.Purchasely
 // `Colors` is the (public) type of the public `PLYTransition.backgroundColors`
 // field; it lives under `internal.` by package convention only.
@@ -1513,6 +1518,13 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
                     else -> value
                 }
             }
+            // The SDK gives some built-in attributes as JSON, which the Flutter codec cannot encode.
+            is JsonNull -> null
+            is JsonPrimitive ->
+                if (value.isString) value.content
+                else value.booleanOrNull ?: value.longOrNull ?: value.doubleOrNull
+            is List<*> -> value.map { getUserAttributeValueForFlutter(it) }
+            is Map<*, *> -> value.mapValues { getUserAttributeValueForFlutter(it.value) }
             else -> value
         }
     }
@@ -1899,7 +1911,7 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
         // can route to the right SDK completion.
         val pendingInterceptors = ConcurrentHashMap<String, (PLYInterceptResult) -> Unit>()
 
-        /** `{isActive, reason (enum name or null), subscription (same map as userSubscriptions, or null)}`. */
+        /** `{formId, values, presentation (or null)}`. */
         internal fun formSubmissionToMap(
             formId: String,
             values: Map<String, Any>,
@@ -1910,6 +1922,7 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
             "presentation" to presentation?.let { presentationToMap(it) },
         )
 
+        /** `{isActive, reason (enum name or null), subscription (same map as userSubscriptions, or null)}`. */
         internal fun userSubscriptionStatusToMap(status: PLYUserSubscriptionStatus): Map<String, Any?> = mapOf(
             "isActive" to status.isActive,
             "reason" to status.reason?.name,

@@ -201,6 +201,26 @@ class PurchaselyFlutterPluginTest {
     }
 
     @Test
+    fun `getBuiltInAttributes gives values that the Flutter codec can encode`() {
+        val json = kotlinx.serialization.json.Json.parseToJsonElement(
+            """[{"plan":{"id":"p"},"trial":false,"count":2,"revenue":1.5,"offer":null}]"""
+        )
+        mockkObject(Purchasely)
+        mockkStatic(Purchasely::class)
+        every { Purchasely.getBuiltInAttributes() } returns mapOf("ply_expired_subscriptions" to json)
+        val sent = io.mockk.slot<Any>()
+        every { mockResult.success(capture(sent)) } returns Unit
+
+        plugin.onMethodCall(MethodCall("getBuiltInAttributes", null), mockResult)
+
+        val codec = io.flutter.plugin.common.StandardMessageCodec.INSTANCE
+        val message = codec.encodeMessage(sent.captured)!!
+        message.rewind()
+        val entry = mapOf("plan" to mapOf("id" to "p"), "trial" to false, "count" to 2L, "revenue" to 1.5, "offer" to null)
+        assertEquals(mapOf("ply_expired_subscriptions" to listOf(entry)), codec.decodeMessage(message))
+    }
+
+    @Test
     fun `getBuiltInAttribute without key returns argument error instead of hanging`() {
         // Regression guard: a missing "key" must complete the Dart Future with an
         // error, not `return` silently and leave the awaited call hanging forever.
