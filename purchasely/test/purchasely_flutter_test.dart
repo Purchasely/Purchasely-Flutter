@@ -1585,7 +1585,8 @@ void main() {
           .setMockMethodCallHandler(channel, null);
     });
 
-    test('only a native date becomes a DateTime', () async {
+    test('a text written as a date becomes a DateTime, digits do not',
+        () async {
       final channel = const MethodChannel('purchasely');
       final instant = DateTime.utc(2025, 1, 15, 10, 30);
       final expected = <String, dynamic>{
@@ -1593,10 +1594,11 @@ void main() {
         '2025-01-15T10:30:00Z': instant,
         // Built-in dates on iOS.
         '2025-01-15T10:30:00+0000': instant,
+        '2025-01-15': DateTime(2025, 1, 15),
+        '2025-01-15 10:30:00': DateTime(2025, 1, 15, 10, 30),
         '20250115': '20250115',
-        '2025-01-15': '2025-01-15',
-        '2025-01-15 10:30:00': '2025-01-15 10:30:00',
-        '+0020250115': '+0020250115',
+        '20250115T103000Z': '20250115T103000Z',
+        '2025-01-15-A': '2025-01-15-A',
       };
 
       for (final text in expected.entries) {

@@ -760,15 +760,13 @@ class Purchasely {
     });
   }
 
-  // The native SDKs send a date as text with a time and a time zone
-  // (`2025-01-15T10:30:00.000Z`, or `+0000` for the built-in dates on iOS).
-  static final _nativeDate = RegExp(
-      r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})$');
+  static final _dateStart = RegExp(r'^\d{4}-\d{2}-\d{2}');
 
-  // `DateTime.parse` alone also accepts other texts, for example `20240101`.
+  // The native SDKs send a date as text. `DateTime.parse` alone also accepts
+  // digits only: `20240101` can be a customer number.
   static dynamic _attributeValue(dynamic value) =>
-      value is String && _nativeDate.hasMatch(value)
-          ? DateTime.parse(value)
+      value is String && _dateStart.hasMatch(value)
+          ? DateTime.tryParse(value) ?? value
           : value;
 
   static Future<dynamic> userAttribute(String key) async {
