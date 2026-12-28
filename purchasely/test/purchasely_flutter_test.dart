@@ -381,6 +381,21 @@ void main() {
       expect(methodCalls.first.arguments['value'], contains('2025-01-15'));
     });
 
+    test('setUserAttributeWithDate keeps the instant of the date', () async {
+      final dates = {
+        DateTime.utc(2026, 3, 4, 5, 6, 7, 8): '2026-03-04T05:06:07.008Z',
+        // The native date parsers do not accept microseconds.
+        DateTime.utc(2026, 3, 4, 5, 6, 7, 8, 9): '2026-03-04T05:06:07.008Z',
+        DateTime.utc(1969, 7, 20, 20, 17, 40): '1969-07-20T20:17:40.000Z',
+        _ParisDateTime(): '2026-03-04T04:06:07.000Z',
+      };
+      for (final date in dates.entries) {
+        methodCalls.clear();
+        await Purchasely.setUserAttributeWithDate('dateKey', date.key);
+        expect(methodCalls.single.arguments['value'], date.value);
+      }
+    });
+
     test('setUserAttributeWithStringArray calls native method correctly',
         () async {
       await Purchasely.setUserAttributeWithStringArray(
@@ -1570,6 +1585,44 @@ void main() {
           .setMockMethodCallHandler(channel, null);
     });
 
+    test('a text written as a date becomes a DateTime, digits do not',
+        () async {
+      final channel = const MethodChannel('purchasely');
+      final instant = DateTime.utc(2025, 1, 15, 10, 30);
+      final expected = <String, dynamic>{
+        '2025-01-15T10:30:00.000Z': instant,
+        '2025-01-15T10:30:00Z': instant,
+        // Built-in dates on iOS.
+        '2025-01-15T10:30:00+0000': instant,
+        '2025-01-15': DateTime(2025, 1, 15),
+        '2025-01-15 10:30:00': DateTime(2025, 1, 15, 10, 30),
+        '20250115': '20250115',
+        '20250115T103000Z': '20250115T103000Z',
+        '2025-01-15-A': '2025-01-15-A',
+      };
+
+      for (final text in expected.entries) {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+                channel,
+                (MethodCall methodCall) async => methodCall.method.endsWith('s')
+                    ? {'key': text.key}
+                    : text.key);
+
+        for (final value in [
+          await Purchasely.userAttribute('key'),
+          (await Purchasely.userAttributes())['key'],
+          await Purchasely.getBuiltInAttribute('key'),
+          (await Purchasely.getBuiltInAttributes())['key'],
+        ]) {
+          expect(value, text.value, reason: text.key);
+        }
+      }
+
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
     test('userAttributes parses date values in map', () async {
       final channel = const MethodChannel('purchasely');
 
@@ -2191,4 +2244,32 @@ void main() {
       expect(call.arguments['allowCampaigns'], false);
     });
   });
+}
+
+/// 05:06:07 in Paris: a date with its own time zone, as `TZDateTime` of the package `timezone`.
+/// The test also finds a lost time zone on a machine that runs in UTC.
+class _ParisDateTime implements DateTime {
+  final _instant = DateTime.utc(2026, 3, 4, 4, 6, 7);
+
+  @override
+  int get year => 2026;
+  @override
+  int get month => 3;
+  @override
+  int get day => 4;
+  @override
+  int get hour => 5;
+  @override
+  int get minute => 6;
+  @override
+  int get second => 7;
+  @override
+  int get millisecond => 0;
+  @override
+  int get millisecondsSinceEpoch => _instant.millisecondsSinceEpoch;
+  @override
+  DateTime toUtc() => _instant;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

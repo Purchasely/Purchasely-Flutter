@@ -724,9 +724,10 @@ class Purchasely {
   static Future<void> setUserAttributeWithDate(String key, DateTime value,
       {PLYDataProcessingLegalBasis processingLegalBasis =
           PLYDataProcessingLegalBasis.optional}) async {
-    DateTime date = DateTime(value.year, value.month, value.day, value.hour,
-            value.minute, value.second, value.millisecond)
-        .toUtc();
+    // Milliseconds only: the native date parsers do not accept microseconds.
+    final date = DateTime.fromMillisecondsSinceEpoch(
+        value.millisecondsSinceEpoch,
+        isUtc: true);
     _channel.invokeMethod('setUserAttributeWithDate', <String, dynamic>{
       'key': key,
       'value': date.toIso8601String(),
@@ -759,36 +760,26 @@ class Purchasely {
     });
   }
 
+  static final _dateStart = RegExp(r'^\d{4}-\d{2}-\d{2}');
+
+  // The native SDKs send a date as text. `DateTime.parse` alone also accepts
+  // digits only: `20240101` can be a customer number.
+  static dynamic _attributeValue(dynamic value) =>
+      value is String && _dateStart.hasMatch(value)
+          ? DateTime.tryParse(value) ?? value
+          : value;
+
   static Future<dynamic> userAttribute(String key) async {
-    dynamic value = await _channel
-        .invokeMethod('userAttribute', <String, dynamic>{'key': key});
-
-    try {
-      value = DateTime.parse(value);
-    } catch (_) {
-      // Not a date: broad catch is intentional — DateTime.parse throws
-      // FormatException on a bad string and TypeError on a non-string value
-      // (int/bool/null). Either way, keep the original value.
-    }
-
-    return value;
+    return _attributeValue(await _channel
+        .invokeMethod('userAttribute', <String, dynamic>{'key': key}));
   }
 
   static Future<Map<dynamic, dynamic>> userAttributes() async {
     Map<dynamic, dynamic> attributes =
         await _channel.invokeMethod('userAttributes');
 
-    return attributes.map((key, value) {
-      dynamic attributeValue = value;
-      try {
-        attributeValue = DateTime.parse(value);
-      } catch (_) {
-        // Not a date: broad catch is intentional — DateTime.parse throws
-        // FormatException on a bad string and TypeError on a non-string value
-        // (int/bool/null). Either way, keep the original value.
-      }
-      return MapEntry(key, attributeValue);
-    });
+    return attributes
+        .map((key, value) => MapEntry(key, _attributeValue(value)));
   }
 
   static void clearUserAttribute(String key) async {
@@ -807,18 +798,8 @@ class Purchasely {
   /// read counterpart of the built-in attributes the SDK tracks internally
   /// (PAR-07).
   static Future<dynamic> getBuiltInAttribute(String key) async {
-    dynamic value = await _channel
-        .invokeMethod('getBuiltInAttribute', <String, dynamic>{'key': key});
-
-    try {
-      value = DateTime.parse(value);
-    } catch (_) {
-      // Not a date: broad catch is intentional — DateTime.parse throws
-      // FormatException on a bad string and TypeError on a non-string value
-      // (int/bool/null). Either way, keep the original value.
-    }
-
-    return value;
+    return _attributeValue(await _channel
+        .invokeMethod('getBuiltInAttribute', <String, dynamic>{'key': key}));
   }
 
   /// Reads all built-in (SDK-computed) user attributes (PAR-07).
@@ -826,17 +807,8 @@ class Purchasely {
     Map<dynamic, dynamic> attributes =
         await _channel.invokeMethod('getBuiltInAttributes');
 
-    return attributes.map((key, value) {
-      dynamic attributeValue = value;
-      try {
-        attributeValue = DateTime.parse(value);
-      } catch (_) {
-        // Not a date: broad catch is intentional — DateTime.parse throws
-        // FormatException on a bad string and TypeError on a non-string value
-        // (int/bool/null). Either way, keep the original value.
-      }
-      return MapEntry(key, attributeValue);
-    });
+    return attributes
+        .map((key, value) => MapEntry(key, _attributeValue(value)));
   }
 
   static Future<void> setThemeMode(PLYThemeMode mode) async {
