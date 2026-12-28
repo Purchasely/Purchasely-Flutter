@@ -382,6 +382,7 @@ void main() {
         await Purchasely.setUserAttributeWithDouble('e2e_dbl', 3.14);
         await Purchasely.setUserAttributeWithDate(
             'e2e_date', DateTime.utc(2024, 6, 15, 12, 0, 0));
+        await Purchasely.setUserAttributeWithString('e2e_digits', '20240615');
         await Purchasely.setUserAttributeWithStringArray(
             'e2e_str_arr', ['alpha', 'beta', 'gamma']);
         await Purchasely.setUserAttributeWithIntArray(
@@ -398,9 +399,8 @@ void main() {
         final dateVal = await Purchasely.userAttribute('e2e_date');
         expect(dateVal, isA<DateTime>());
         final dt = dateVal as DateTime;
-        expect(dt.year, equals(2024));
-        expect(dt.month, equals(6));
-        expect(dt.day, equals(15));
+        expect(dt.toUtc(), DateTime.utc(2024, 6, 15, 12));
+        expect(await Purchasely.userAttribute('e2e_digits'), '20240615');
 
         final strArr = await Purchasely.userAttribute('e2e_str_arr');
         expect(strArr, isA<List>());
