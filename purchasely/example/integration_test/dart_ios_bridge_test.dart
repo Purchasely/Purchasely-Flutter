@@ -417,6 +417,7 @@ void main() {
         for (final k in [
           'e2e_dbl',
           'e2e_date',
+          'e2e_digits',
           'e2e_str_arr',
           'e2e_int_arr',
           'e2e_bool_arr'
