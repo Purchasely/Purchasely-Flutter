@@ -708,6 +708,9 @@ Custom User Attributes allow you to segment users and personalize their journey.
 The SDK keeps a `DateTime` to the second: the attribute that you read back has no
 milliseconds.
 
+On Android, the SDK keeps a `double` with single precision, about 7 significant
+digits. This applies to arrays too: `1234567.891` is read back as `1234567.9`.
+
 ### Setting Attributes
 
 ```dart
