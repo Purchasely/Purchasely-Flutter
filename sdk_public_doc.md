@@ -705,6 +705,9 @@ Custom User Attributes allow you to segment users and personalize their journey.
 
 `String`, `int`, `double`, `bool`, `DateTime`, and arrays of those types.
 
+The SDK keeps a `DateTime` to the second: the attribute that you read back has no
+milliseconds.
+
 ### Setting Attributes
 
 ```dart

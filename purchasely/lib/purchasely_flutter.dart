@@ -721,6 +721,8 @@ class Purchasely {
     });
   }
 
+  /// The SDK keeps the date to the second: the attribute that you read back
+  /// has no milliseconds.
   static Future<void> setUserAttributeWithDate(String key, DateTime value,
       {PLYDataProcessingLegalBasis processingLegalBasis =
           PLYDataProcessingLegalBasis.optional}) async {
