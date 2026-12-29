@@ -770,7 +770,7 @@ public class SwiftPurchaselyFlutterPlugin: NSObject, FlutterPlugin {
                 "requestId": id,
                 "kind": kindWire,
                 "info": Self.interceptorInfoToMap(info),
-                "payload": Self.actionParamsToMap(params),
+                "payload": Self.actionParamsToMap(params, action: action),
             ])
         }
 
@@ -952,7 +952,10 @@ public class SwiftPurchaselyFlutterPlugin: NSObject, FlutterPlugin {
         ]
     }
 
-    private static func actionParamsToMap(_ params: PLYPresentationActionParameters?) -> [String: Any]? {
+    static func actionParamsToMap(_ params: PLYPresentationActionParameters?, action: PLYPresentationAction) -> [String: Any]? {
+        // The native SDK gives no parameters and no close reason here. close(), closeAllScreens()
+        // and a swipe do not call the interceptor, so "button" is the value.
+        if action == .close || action == .closeAll { return ["closeReason": "button"] }
         guard let params = params else { return nil }
         var map: [String: Any] = [:]
         if let url = params.url?.absoluteString { map["url"] = url }

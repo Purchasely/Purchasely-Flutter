@@ -640,6 +640,21 @@ class SwiftPurchaselyFlutterPluginTests: XCTestCase {
         XCTAssertEqual(actions.count, 10)
     }
 
+    // MARK: - Interceptor payload
+
+    func testCloseInterceptorPayloadSaysButton() {
+        // The native SDK gives no parameters for close and closeAll.
+        for action: PLYPresentationAction in [.close, .closeAll] {
+            let payload = SwiftPurchaselyFlutterPlugin.actionParamsToMap(nil, action: action)
+            XCTAssertEqual(payload as NSDictionary?, ["closeReason": "button"] as NSDictionary,
+                           "payload sent to Dart: \(String(describing: payload))")
+        }
+    }
+
+    func testInterceptorPayloadWithoutParametersStaysEmptyForOtherActions() {
+        XCTAssertNil(SwiftPurchaselyFlutterPlugin.actionParamsToMap(nil, action: .login))
+    }
+
     // MARK: - Transition (v6)
 
     func testTransitionFactories() {
