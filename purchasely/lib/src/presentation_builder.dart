@@ -72,7 +72,15 @@ class PLYPresentationBuilder {
     return this;
   }
 
-  /// Background color of the loading screen, as a hex string (e.g. `#000000`).
+  /// Background color, as a hex string (e.g. `#000000`).
+  ///
+  /// The two platforms do not use it the same way:
+  ///
+  /// - Android: it colors the loading screen only. When the paywall is loaded,
+  ///   the background color set in the Console replaces it. `display()` fetches
+  ///   the screen before it opens it, so this loading time can be too short to
+  ///   see.
+  /// - iOS: it also replaces the Console background color on the loaded paywall.
   PLYPresentationBuilder backgroundColor(String? hex) {
     _backgroundColorHex = hex;
     return this;
