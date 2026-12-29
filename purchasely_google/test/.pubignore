@@ -1,0 +1,2 @@
+# Keeps the tests out of the published package. In this folder, so the .gitignore of the package still applies.
+*

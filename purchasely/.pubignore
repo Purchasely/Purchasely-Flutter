@@ -8,3 +8,9 @@ build/
 
 .idea/
 android/.idea
+
+# Not for the published package
+test/
+example/integration_test/
+coverage/
+*.iml
