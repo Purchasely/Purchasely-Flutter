@@ -154,6 +154,17 @@ flutter analyze lib/
 cd ..
 ```
 
+### Step 6b: Review the Tests of the Release
+
+Read the changelog of the version with one question for each change, also for the changes of the native SDKs: which test
+fails if this breaks?
+
+- No test covers the change: add one in this repository, or ask the maintainers to add a release test.
+- The change makes a test wrong or useless: correct it in the release pull request.
+- Nothing to add or to change: write `Tests: no change`, with the reason.
+
+Write the result in the body of the release pull request, under **Tests**.
+
 ### Step 7: Commit and Push
 
 ```bash
@@ -292,6 +303,7 @@ flutter pub get
 □ Update VERSIONS.md with new version row
 □ Run: flutter pub get && pod update (in example/ios)
 □ Run: flutter test && flutter analyze lib/
+□ Review the tests of the release from the changelog (Step 6b)
 □ Commit, push, create PR
 □ Wait for CI to pass
 □ Merge PR to main
