@@ -652,6 +652,8 @@ class Purchasely {
     });
   }
 
+  /// On Android, the SDK keeps a double with single precision, about 7
+  /// significant digits: 1234567.891 is read back as 1234567.9.
   static Future<void> setUserAttributeWithDouble(String key, double value,
       {PLYDataProcessingLegalBasis processingLegalBasis =
           PLYDataProcessingLegalBasis.optional}) async {
@@ -697,6 +699,8 @@ class Purchasely {
     });
   }
 
+  /// On Android, the SDK keeps a double with single precision, about 7
+  /// significant digits: 1234567.891 is read back as 1234567.9.
   static Future<void> setUserAttributeWithDoubleArray(
       String key, List<double> value,
       {PLYDataProcessingLegalBasis processingLegalBasis =
@@ -721,6 +725,8 @@ class Purchasely {
     });
   }
 
+  /// The SDK keeps the date to the second: the attribute that you read back
+  /// has no milliseconds.
   static Future<void> setUserAttributeWithDate(String key, DateTime value,
       {PLYDataProcessingLegalBasis processingLegalBasis =
           PLYDataProcessingLegalBasis.optional}) async {
