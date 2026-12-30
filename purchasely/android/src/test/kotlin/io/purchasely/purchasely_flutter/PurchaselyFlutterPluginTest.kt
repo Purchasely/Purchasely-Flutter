@@ -10,7 +10,9 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.StandardMethodCodec
 import io.purchasely.ext.presentation.PLYPresentationBase
+import io.purchasely.ext.presentation.PLYPresentationOutcome
 import io.purchasely.ext.presentation.PLYPresentationType
+import io.purchasely.ext.presentation.display
 import io.mockk.Called
 import io.mockk.MockKAnnotations
 import io.mockk.every
@@ -785,6 +787,93 @@ class PurchaselyFlutterPluginTest {
         verify { prepared wasNot Called }
         assertEquals(replacement, PurchaselyFlutterPlugin.loadedPresentations[replaced])
     }
+
+    // region display without a preload
+
+    private val onLoadedCallbacks = mutableListOf<(PLYPresentationBase.Loaded) -> Unit>()
+    private val onDismissedCallbacks = mutableListOf<(PLYPresentationOutcome) -> Unit>()
+
+    /** A request that was never preloaded; keeps what the plugin passes to the native display. */
+    private fun stubDisplayWithoutPreload(requestId: String): PLYPresentationBase.Prepared {
+        plugin.onAttachedToEngine(mockFlutterPluginBinding)
+        mockkStatic("io.purchasely.ext.presentation.PLYPresentationDslKt")
+        val prepared = mockk<PLYPresentationBase.Prepared>(relaxed = true)
+        every { prepared.display(any(), any(), any(), any()) } answers {
+            onLoadedCallbacks.add(arg(3))
+            onDismissedCallbacks.add(arg(4))
+        }
+        PurchaselyFlutterPlugin.preparedRequests[requestId] = prepared
+        return prepared
+    }
+
+    private fun invoke(method: String, requestId: String) =
+        plugin.onMethodCall(MethodCall(method, mapOf("requestId" to requestId)), mockResult)
+
+    @Test
+    fun `back without a preload reaches the presentation on display until its dismissal`() {
+        stubDisplayWithoutPreload("req-back")
+        val loaded = mockk<PLYPresentationBase.Loaded>(relaxed = true)
+
+        invoke("display", "req-back")
+        onLoadedCallbacks.single()(loaded)
+        invoke("back", "req-back")
+
+        verify(exactly = 1) { loaded.back() }
+        // `exposed` still asks for a preload.
+        invoke("exposed", "req-back")
+        verify { mockResult.error("ARG_INVALID", any(), null) }
+
+        onDismissedCallbacks.single()(mockk(relaxed = true))
+        invoke("back", "req-back")
+
+        verify(exactly = 1) { loaded.back() }
+    }
+
+    @Test
+    fun `display without a preload fetches again after a dismissal`() {
+        val prepared = stubDisplayWithoutPreload("req-again")
+        val loaded = mockk<PLYPresentationBase.Loaded>(relaxed = true)
+
+        invoke("display", "req-again")
+        onLoadedCallbacks.single()(loaded)
+        onDismissedCallbacks.single()(mockk(relaxed = true))
+        invoke("display", "req-again")
+
+        verify(exactly = 2) { prepared.display(any(), any(), any(), any()) }
+        verify(exactly = 0) { loaded.display(any(), any(), any()) }
+    }
+
+    @Test
+    fun `a preload made during a display without a preload survives the dismissal`() {
+        stubDisplayWithoutPreload("req-preload")
+        val preloaded = mockk<PLYPresentationBase.Loaded>(relaxed = true)
+        every { preloaded.display(any(), any(), any()) } answers {
+            onDismissedCallbacks.add(arg(2))
+            mockk(relaxed = true)
+        }
+
+        invoke("display", "req-preload")
+        onLoadedCallbacks.single()(mockk(relaxed = true))
+        PurchaselyFlutterPlugin.loadedPresentations["req-preload"] = preloaded
+        onDismissedCallbacks.last()(mockk(relaxed = true))
+        invoke("display", "req-preload")
+        onDismissedCallbacks.last()(mockk(relaxed = true))
+        invoke("display", "req-preload")
+
+        verify(exactly = 2) { preloaded.display(any(), any(), any()) }
+    }
+
+    @Test
+    fun `back without a preload and nothing on display still answers success`() {
+        plugin.onAttachedToEngine(mockFlutterPluginBinding)
+
+        invoke("back", "never-displayed")
+
+        verify { mockResult.success(true) }
+        verify(exactly = 0) { mockResult.error(any(), any(), any()) }
+    }
+
+    // endregion
 
     // region exposed (6.3.0)
 
