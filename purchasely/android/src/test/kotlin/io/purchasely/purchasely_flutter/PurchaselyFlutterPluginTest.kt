@@ -823,7 +823,7 @@ class PurchaselyFlutterPluginTest {
         invoke("exposed", "req-back")
         verify { mockResult.error("ARG_INVALID", any(), null) }
 
-        onDismissedCallbacks.single()(mockk(relaxed = true))
+        onDismissedCallbacks.single()(PLYPresentationOutcome())
         invoke("back", "req-back")
 
         verify(exactly = 1) { loaded.back() }
@@ -836,7 +836,7 @@ class PurchaselyFlutterPluginTest {
 
         invoke("display", "req-again")
         onLoadedCallbacks.single()(loaded)
-        onDismissedCallbacks.single()(mockk(relaxed = true))
+        onDismissedCallbacks.single()(PLYPresentationOutcome())
         invoke("display", "req-again")
 
         verify(exactly = 2) { prepared.display(any(), any(), any(), any()) }
@@ -855,9 +855,9 @@ class PurchaselyFlutterPluginTest {
         invoke("display", "req-preload")
         onLoadedCallbacks.single()(mockk(relaxed = true))
         PurchaselyFlutterPlugin.loadedPresentations["req-preload"] = preloaded
-        onDismissedCallbacks.last()(mockk(relaxed = true))
+        onDismissedCallbacks.last()(PLYPresentationOutcome())
         invoke("display", "req-preload")
-        onDismissedCallbacks.last()(mockk(relaxed = true))
+        onDismissedCallbacks.last()(PLYPresentationOutcome())
         invoke("display", "req-preload")
 
         verify(exactly = 2) { preloaded.display(any(), any(), any()) }
