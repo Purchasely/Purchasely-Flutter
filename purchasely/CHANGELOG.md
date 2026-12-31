@@ -4,6 +4,13 @@ Native SDKs: iOS `Purchasely 6.4.1`, Android `io.purchasely:core 6.4.1`.
 
 Full changelog available at https://docs.purchasely.com/changelog.
 
+**iOS: Swift Package Manager is required.** The last version of the Purchasely
+SDK on CocoaPods is 6.3.0, so `pod install` fails with `purchasely_flutter`
+6.4.0 and later. Flutter uses Swift Package Manager by default from version 3.44:
+do not turn it off. Before Flutter 3.44, run
+`flutter config --enable-swift-package-manager`. An app that must stay on
+CocoaPods stays on `purchasely_flutter` 6.3.0.
+
 ### Changed
 
 - The attribute getters (`userAttribute()`, `userAttributes()`,

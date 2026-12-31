@@ -61,6 +61,19 @@ Then run:
 flutter pub get
 ```
 
+### iOS Dependencies
+
+**Swift Package Manager is required.** The last version of the Purchasely SDK on
+CocoaPods is 6.3.0, so `pod install` fails with a later version. Flutter uses
+Swift Package Manager by default from version 3.44: do not turn it off. Before
+Flutter 3.44, turn it on:
+
+```shell
+flutter config --enable-swift-package-manager
+```
+
+An app that must stay on CocoaPods stays on `purchasely_flutter` 6.3.0.
+
 ### Android Dependencies
 
 With Android, you can choose to use Google Play Store and/or Huawei AppGallery
@@ -92,8 +105,7 @@ dependencies:
 
 > **Native dependency.** This release targets the Purchasely 6.4 native SDKs
 > (iOS `Purchasely 6.4.1`, Android `io.purchasely:core 6.4.1`), published for
-> Swift Package Manager and on Maven Central. The `Purchasely` pod stops at 6.3.0:
-> build the iOS app with Swift Package Manager.
+> Swift Package Manager and on Maven Central.
 
 ### API Key
 

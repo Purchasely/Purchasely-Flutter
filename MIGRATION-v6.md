@@ -587,6 +587,11 @@ remains source-compatible except for removed v5 aliases; deeplinks use v6 names:
 > iOS `Purchasely` `6.0.0`), published on **Maven Central** and the **CocoaPods
 > trunk** — so the project builds from the public repositories with no
 > `mavenLocal()` and no development pod.
+>
+> **iOS, from 6.4.0: Swift Package Manager is required.** The last version of the
+> Purchasely SDK on CocoaPods is 6.3.0. Flutter uses Swift Package Manager by
+> default from version 3.44. Before Flutter 3.44, run
+> `flutter config --enable-swift-package-manager`.
 
 ---
 
