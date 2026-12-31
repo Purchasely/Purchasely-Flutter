@@ -867,6 +867,9 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
         }
     }
 
+    // Not `loadedPresentations`: there, the next display() of the request would show this handle again.
+    private val displayedPresentations = ConcurrentHashMap<String, PLYPresentationBase.Loaded>()
+
     private fun display(args: Map<String, Any?>?, result: Result) {
         val a = args ?: emptyMap()
         val requestId = a["requestId"] as? String
@@ -891,6 +894,7 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
         // Passing the emitter directly makes the dismissal reach Dart on both the
         // success and error paths regardless of that clobbering.
         val onDismissed: (PLYPresentationOutcome) -> Unit = { outcome ->
+            displayedPresentations.remove(requestId)
             displayCallbacks.remove(requestId)
             emit(eventEnvelope("onDismissed", requestId).apply {
                 put("outcome", outcomeToMap(outcome))
@@ -904,7 +908,8 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
                 loaded.display(ctx, transition, onDismissed)
             } else {
                 val prepared = preparedRequests[requestId] ?: buildPrepared(a)
-                prepared.display(ctx, transition, { /* onLoaded — not awaited by Dart here */ }, onDismissed)
+                // Dart does not await onLoaded here; the handle is for back().
+                prepared.display(ctx, transition, { displayedPresentations[requestId] = it }, onDismissed)
             }
             result.safeSuccess(true)
         } catch (t: Throwable) {
@@ -934,7 +939,7 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
 
     private fun back(args: Map<String, Any?>?, result: Result) {
         val requestId = args?.get("requestId") as? String
-        val loaded = requestId?.let { loadedPresentations[it] }
+        val loaded = requestId?.let { displayedPresentations[it] ?: loadedPresentations[it] }
         loaded?.back()
         result.safeSuccess(true)
     }
