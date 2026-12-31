@@ -1425,7 +1425,7 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
     }
 
     fun setUserAttributeWithDouble(key: String, value: Double, processingLegalBasis: PLYDataProcessingLegalBasis) {
-        Purchasely.setUserAttribute(key, value.toFloat(), processingLegalBasis)
+        Purchasely.setUserAttribute(key, value, processingLegalBasis)
     }
 
     fun setUserAttributeWithBoolean(key: String, value: Boolean, processingLegalBasis: PLYDataProcessingLegalBasis) {
@@ -1441,7 +1441,7 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
     }
 
     fun setUserAttributeWithDoubleArray(key: String, value: List<Double>, processingLegalBasis: PLYDataProcessingLegalBasis) {
-        Purchasely.setUserAttribute(key, value.map { it.toFloat() }.toTypedArray(), processingLegalBasis)
+        Purchasely.setUserAttribute(key, value.toTypedArray(), processingLegalBasis)
     }
 
     fun setUserAttributeWithBooleanArray(key: String, value: List<Boolean>, processingLegalBasis: PLYDataProcessingLegalBasis) {
@@ -1518,6 +1518,7 @@ class PurchaselyFlutterPlugin: FlutterPlugin, MethodCallHandler, ActivityAware, 
                 when {
                     value.isArrayOf<String>() -> value.toList()
                     value.isArrayOf<Int>() -> value.toList()
+                    value.isArrayOf<Double>() -> value.toList()
                     value.isArrayOf<Float>() -> value.map { it.toString().toDouble() }.toList()
                     value.isArrayOf<Boolean>() -> value.toList()
                     else -> value
