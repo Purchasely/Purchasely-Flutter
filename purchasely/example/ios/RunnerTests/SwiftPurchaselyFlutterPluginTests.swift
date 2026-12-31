@@ -837,6 +837,35 @@ final class InlinePaywallContainmentTests: XCTestCase {
     }
 }
 
+// A blank placement fails in the SDK with no network call and before `start`.
+final class PresentationFailureTests: XCTestCase {
+
+    private func events(of method: String) -> [String] {
+        let registrar = FakeRegistrar()
+        SwiftPurchaselyFlutterPlugin.register(with: registrar)
+        let plugin = SwiftPurchaselyFlutterPlugin.shared!
+        var received: [String] = []
+        _ = plugin.presentationEventHandler.onListen(withArguments: nil) { body in
+            if let event = (body as? [String: Any])?["event"] as? String { received.append(event) }
+        }
+        let answered = expectation(description: "\(method) answers")
+        plugin.handle(FlutterMethodCall(methodName: method, arguments: [
+            "requestId": "req-fails", "source": ["kind": "placementId", "id": " "],
+        ])) { _ in DispatchQueue.main.async { answered.fulfill() } }
+        wait(for: [answered], timeout: 5)
+        withExtendedLifetime(registrar) {}
+        return received
+    }
+
+    func testAFailedDisplayGivesOnePresentedErrorAndOneResult() {
+        XCTAssertEqual(events(of: "display"), ["onPresented", "onDismissed"])
+    }
+
+    func testAFailedPreloadGivesOneError() {
+        XCTAssertEqual(events(of: "preload"), ["onLoaded"], "Dart gives this error to onPresented")
+    }
+}
+
 final class CustomScreenTests: XCTestCase {
     func testCustomScreenCallsReachTheirPresentation() {
         let presentation = CustomScreenFakePresentation()

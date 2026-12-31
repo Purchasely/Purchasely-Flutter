@@ -566,12 +566,13 @@ public class SwiftPurchaselyFlutterPlugin: NSObject, FlutterPlugin {
         // Builder-seeded callbacks are transferred onto the loaded presentation
         // automatically by the SDK. They run on the main actor; we emit on the
         // EventChannel sink (main queue) directly.
-        _ = builder.onPresented { [weak self] presentation, error in
+        _ = builder.onPresented { [weak self] presentation, _ in
+            // `preload` and `display` report a failure themselves, once.
+            guard let presentation = presentation else { return }
             self?.presentationEventHandler.emit([
                 "event": "onPresented",
                 "requestId": requestId,
-                "presentation": presentation.map { self?.presentationToMap($0, requestId: requestId) ?? [:] } as Any?,
-                "error": error.map { Self.errorToMap($0) } as Any?,
+                "presentation": self?.presentationToMap(presentation, requestId: requestId) as Any?,
             ])
         }
 

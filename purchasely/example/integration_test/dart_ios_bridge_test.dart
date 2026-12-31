@@ -178,6 +178,23 @@ void main() {
             'placementId=${outcome.presentation?.placementId}');
       });
     });
+
+    testWidgets('a display() that fails gives one onPresented error',
+        (tester) async {
+      await tester.runAsync(() async {
+        final errors = <PLYPresentationError?>[];
+        // A blank placement fails in the SDK with no network call.
+        final outcome = await PLYPresentationBuilder.placement(' ')
+            .onPresented((presentation, error) => errors.add(error))
+            .build()
+            .display()
+            .timeout(const Duration(seconds: 15));
+
+        expect(outcome.error, isNotNull);
+        expect(errors, hasLength(1));
+        expect(errors.single, isNotNull);
+      });
+    });
   });
 
   // T8 — Purchase interceptor fires on real tap
