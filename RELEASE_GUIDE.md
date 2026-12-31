@@ -203,7 +203,7 @@ Pushing the tag automatically triggers the **Publish to pub.dev** GitHub Actions
 
 1. Validates version consistency across all 3 packages
 2. Verifies the tag matches the version in `pubspec.yaml`
-3. Publishes `purchasely_flutter` first, then `purchasely_google` and `purchasely_android_player` in parallel
+3. Publishes `purchasely_flutter` first, then `purchasely_google`, then `purchasely_android_player`
 4. Authentication is handled via **OIDC** (no secrets or tokens needed)
 
 Monitor the workflow at: https://github.com/Purchasely/Purchasely-Flutter/actions/workflows/publish.yml
