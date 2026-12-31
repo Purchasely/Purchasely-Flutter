@@ -1,3 +1,49 @@
+## 6.4.1
+
+Native SDKs: iOS `Purchasely 6.4.1`, Android `io.purchasely:core 6.4.1`.
+
+Full changelog available at https://docs.purchasely.com/changelog.
+
+### Changed
+
+- The attribute getters (`userAttribute()`, `userAttributes()`,
+  `getBuiltInAttribute()`, `getBuiltInAttributes()`) keep a text of digits such
+  as `20250115` as a `String`. Before, it came back as a `DateTime`. If your app
+  needs a date, call `DateTime.parse`. `2025-01-15` still gives a `DateTime`.
+- iOS: the `close` and `closeAll` interceptors get the `closeReason` `'button'`.
+  Before, they got `'programmatic'`.
+- iOS: an attribute set with `setUserAttributeWithDouble` is read back as a
+  `double`, also for a whole number such as `3.0`. Before, it came back as an
+  `int`. An attribute saved by an earlier version keeps its type until your app
+  sets it again.
+- Android: a flow that the user closes with the system back key gives
+  `PLYCloseReason.backSystem`.
+- Android: a tap beside a dismissible drawer closes it, as on iOS.
+- Android: `IN_APP_PURCHASED` arrives only after the payment, not for a pending
+  purchase.
+- Android: `backgroundColor()` and `progressColor()` show the color that you
+  pass. If your app passed another color to compensate, pass the real one.
+
+### Fixed
+
+- `setUserAttributeWithDate` keeps the instant of a UTC date. Before, the hour
+  was read as a local hour. A date saved with a wrong hour stays wrong until
+  your app sets it again.
+- Android: `setUserAttributeWithDouble` and `setUserAttributeWithDoubleArray`
+  keep every digit. Before, `1234567.891` was read back as `1234567.9`.
+- Android: `back()` works after a `display()` without a `preload()`.
+- Android: purchases work again when Google Play comes back. Before, they failed
+  until the app restarted.
+- Android: after a restart, the SDK sends no stored event while the user refuses
+  the analytics purpose. It applies the other refused purposes from the start.
+- Android: buttons in a row of percent widths are no longer cut.
+- Android: a refused font weight, a Lottie error or a failed haptic feedback no
+  longer crashes a screen.
+- iOS: texts and buttons no longer disappear from a row of percent widths, and
+  column headers no longer disappear from a comparison table.
+- iOS: an infinite carousel opens on its first slide, and links and texts below a
+  carousel stay visible.
+
 ## 6.4.0
 
 Native SDKs: iOS `Purchasely 6.4.0`, Android `io.purchasely:core 6.4.0`.
