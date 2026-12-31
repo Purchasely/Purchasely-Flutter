@@ -52,7 +52,7 @@ Add the Purchasely Flutter SDK to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  purchasely_flutter: 6.4.0
+  purchasely_flutter: 6.4.1
 ```
 
 Then run:
@@ -60,6 +60,19 @@ Then run:
 ```shell
 flutter pub get
 ```
+
+### iOS Dependencies
+
+**Swift Package Manager is required.** The last version of the Purchasely SDK on
+CocoaPods is 6.3.0, so `pod install` fails with a later version. Flutter uses
+Swift Package Manager by default from version 3.44: do not turn it off. Before
+Flutter 3.44, turn it on:
+
+```shell
+flutter config --enable-swift-package-manager
+```
+
+An app that must stay on CocoaPods stays on `purchasely_flutter` 6.3.0.
 
 ### Android Dependencies
 
@@ -74,8 +87,8 @@ Google Play Billing extension:
 
 ```yaml
 dependencies:
-  purchasely_flutter: 6.4.0
-  purchasely_google: 6.4.0
+  purchasely_flutter: 6.4.1
+  purchasely_google: 6.4.1
 ```
 
 #### Video Player (Required for Video Paywalls)
@@ -84,16 +97,15 @@ If your presentations contain videos, add the Android video player extension:
 
 ```yaml
 dependencies:
-  purchasely_android_player: 6.4.0
+  purchasely_android_player: 6.4.1
 ```
 
 > ⚠️ **All Purchasely packages must be at the exact same version.** Mismatched
 > versions will cause runtime errors or unexpected behavior.
 
 > **Native dependency.** This release targets the Purchasely 6.4 native SDKs
-> (iOS `Purchasely 6.4.0`, Android `io.purchasely:core 6.4.0`), published on the
-> CocoaPods trunk and Maven Central — so the project builds from the public
-> repositories.
+> (iOS `Purchasely 6.4.1`, Android `io.purchasely:core 6.4.1`), published for
+> Swift Package Manager and on Maven Central.
 
 ### API Key
 
@@ -707,9 +719,6 @@ Custom User Attributes allow you to segment users and personalize their journey.
 
 The SDK keeps a `DateTime` to the second: the attribute that you read back has no
 milliseconds.
-
-On Android, the SDK keeps a `double` with single precision, about 7 significant
-digits. This applies to arrays too: `1234567.891` is read back as `1234567.9`.
 
 ### Setting Attributes
 

@@ -225,6 +225,58 @@ class PurchaselyFlutterPluginTest {
     }
 
     @Test
+    fun `double attributes reach the SDK with every digit`() {
+        mockkObject(Purchasely)
+        mockkStatic(Purchasely::class)
+        val basis = io.purchasely.ext.PLYDataProcessingLegalBasis.ESSENTIAL
+        every { Purchasely.setUserAttribute(any(), any<Double>(), any()) } returns mockk()
+        every { Purchasely.setUserAttribute(any(), any<Array<Double>>(), any()) } returns mockk()
+        plugin.onAttachedToEngine(mockFlutterPluginBinding)
+
+        plugin.onMethodCall(
+            MethodCall("setUserAttributeWithDouble", mapOf("key" to "amount", "value" to 1234567.891, "processingLegalBasis" to "ESSENTIAL")),
+            mockResult,
+        )
+        plugin.onMethodCall(
+            MethodCall("setUserAttributeWithDoubleArray", mapOf("key" to "amounts", "value" to listOf(1234567.891, 3.0), "processingLegalBasis" to "ESSENTIAL")),
+            mockResult,
+        )
+
+        verify { Purchasely.setUserAttribute("amount", 1234567.891, basis) }
+        verify { Purchasely.setUserAttribute("amounts", match<Array<Double>> { it.toList() == listOf(1234567.891, 3.0) }, basis) }
+    }
+
+    @Test
+    fun `userAttributes gives doubles and floats that the Flutter codec can encode`() {
+        mockkObject(Purchasely)
+        mockkStatic(Purchasely::class)
+        every { Purchasely.userAttributes() } returns mapOf(
+            "double" to 1234567.891,
+            "doubles" to arrayOf(1234567.891, 3.0),
+            // An attribute that an SDK before 6.4.1 saved stays a Float.
+            "float" to 1.2f,
+            "floats" to arrayOf(1.2f, 3f),
+        )
+        val sent = io.mockk.slot<Any>()
+        every { mockResult.success(capture(sent)) } returns Unit
+
+        plugin.onMethodCall(MethodCall("userAttributes", null), mockResult)
+
+        val codec = io.flutter.plugin.common.StandardMessageCodec.INSTANCE
+        val message = codec.encodeMessage(sent.captured)!!
+        message.rewind()
+        assertEquals(
+            mapOf(
+                "double" to 1234567.891,
+                "doubles" to listOf(1234567.891, 3.0),
+                "float" to 1.2,
+                "floats" to listOf(1.2, 3.0),
+            ),
+            codec.decodeMessage(message),
+        )
+    }
+
+    @Test
     fun `getBuiltInAttribute without key returns argument error instead of hanging`() {
         // Regression guard: a missing "key" must complete the Dart Future with an
         // error, not `return` silently and leave the awaited call hanging forever.

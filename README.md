@@ -13,7 +13,14 @@ Purchasely is a solution to ease the integration and boost your In-App Purchase 
 
 ```yaml
 dependencies:
-  purchasely_flutter: 6.4.0
+  purchasely_flutter: 6.4.1
+```
+
+On iOS, **Swift Package Manager is required**. The last version of the Purchasely SDK on CocoaPods is 6.3.0. Flutter
+uses Swift Package Manager by default from version 3.44: do not turn it off. Before Flutter 3.44, turn it on:
+
+```shell
+flutter config --enable-swift-package-manager
 ```
 
 ## Usage

@@ -1,3 +1,9 @@
+## 6.4.1
+- Updated Android Purchasely Google Play SDK to `io.purchasely:google-play:6.4.1`.
+- Uses the Google Play Billing Library 9.2.1.
+- Aligns the extension package version with `purchasely_flutter` 6.4.1.
+- Full changelog available at https://docs.purchasely.com/changelog.
+
 ## 6.4.0
 - Updated Android Purchasely Google Play SDK to `io.purchasely:google-play:6.4.0`.
 - Aligns the extension package version with `purchasely_flutter` 6.4.0.
