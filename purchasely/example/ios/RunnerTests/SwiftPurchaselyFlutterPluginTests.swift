@@ -717,6 +717,30 @@ class NativeViewCloseRequestTests: XCTestCase {
         XCTAssertNil(embedded.parent, "The SDK completes an inline close only after removeFromParent()")
     }
 
+    func testCloseRequestDisappearsAsARemovalFromTheParent() {
+        final class DisappearRecorder: UIViewController {
+            var movingFromParent: [Bool] = []
+            override func viewDidDisappear(_ animated: Bool) {
+                super.viewDidDisappear(animated)
+                movingFromParent.append(isMovingFromParent)
+            }
+        }
+        let view = NativeView(frame: .zero, viewIdentifier: 0, arguments: nil)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
+        let root = UIViewController()
+        window.rootViewController = root
+        window.makeKeyAndVisible()
+        root.view.addSubview(view.view())
+        let embedded = DisappearRecorder()
+        view.attachController(embedded, to: root)
+
+        view.closeRequested(for: embedded)
+
+        XCTAssertEqual(embedded.movingFromParent, [true],
+                       "The SDK sends PRESENTATION_CLOSED only for a child that disappears while it leaves its parent")
+        XCTAssertNil(embedded.parent)
+    }
+
     func testCloseRequestForAReplacedControllerIsIgnored() {
         let view = NativeView(frame: .zero, viewIdentifier: 0, arguments: nil)
         let root = UIViewController()
