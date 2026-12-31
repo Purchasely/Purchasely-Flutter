@@ -187,7 +187,12 @@ class NativeView: NSObject, FlutterPlatformView {
     /// shortcut: without a host view controller there is no containment, so the SDK keeps the outcome; such hosts are not supported for inline close.
     func closeRequested(for controller: UIViewController?) {
         guard let controller = controller, _controller === controller else { return }
-        cleanupController()
+        // The view leaves before the parent link is cut: the SDK sends PRESENTATION_CLOSED
+        // only for a child that disappears while it moves from its parent.
+        controller.willMove(toParent: nil)
+        controller.view.removeFromSuperview()
+        controller.removeFromParent()
+        _controller = nil
     }
 
     private func cleanupController() {
