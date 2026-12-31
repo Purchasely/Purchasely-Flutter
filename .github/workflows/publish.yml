@@ -125,7 +125,9 @@ jobs:
 
   publish-player:
     name: Publish purchasely_android_player
-    needs: [wait-after-purchasely]
+    # Not in parallel with purchasely_google: the reusable workflow gives its artifact one fixed name,
+    # so two packages of one run take each other's archive.
+    needs: [publish-google]
     permissions:
       id-token: write
       contents: read
